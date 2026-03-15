@@ -42,6 +42,7 @@ class TaskSummary(BaseModel):
     created_at: str
     updated_at: str
     md_path: str
+    md_relative_path: str | None = None
     md_missing: bool = False
 
 

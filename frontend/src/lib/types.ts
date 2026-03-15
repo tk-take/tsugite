@@ -17,6 +17,7 @@ export interface TaskSummary {
   updated_at: string;
   md_path: string;
   md_missing: boolean;
+  md_relative_path: string | null;
 }
 
 export interface TaskDetail extends TaskSummary {
@@ -57,4 +58,9 @@ export interface SessionStatusChangedEvent extends WsEvent {
     task_id: string;
     new_status: SessionStatus;
   };
+}
+
+export interface FileResponse {
+  path: string;
+  content: string;
 }

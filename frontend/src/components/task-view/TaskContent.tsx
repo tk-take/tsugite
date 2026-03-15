@@ -1,149 +1,187 @@
-import { type ReactNode, useMemo } from "react";
+import { useMemo } from "react";
+import type { Components } from "react-markdown";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import { resolveRelativePath } from "../../lib/resolve-path";
 
-function parseMarkdown(text: string): ReactNode[] {
-  const lines = text.split("\n");
-  const elements: ReactNode[] = [];
-  let i = 0;
-  let key = 0;
+interface TaskContentProps {
+  body: string;
+  onLinkClick?: (path: string) => void;
+  /** 基準MDファイルのtaskbase相対パス（リンク解決用） */
+  baseMdPath?: string;
+}
 
-  while (i < lines.length) {
-    const line = lines[i];
+export function TaskContent({
+  body,
+  onLinkClick,
+  baseMdPath,
+}: TaskContentProps) {
+  const components: Components = useMemo(
+    () => ({
+      // 見出し
+      h1: ({ children }) => (
+        <h1 className="text-2xl font-bold text-text mt-4 mb-2">{children}</h1>
+      ),
+      h2: ({ children }) => (
+        <h2 className="text-xl font-bold text-text mt-3 mb-2">{children}</h2>
+      ),
+      h3: ({ children }) => (
+        <h3 className="text-lg font-semibold text-text mt-2 mb-1">
+          {children}
+        </h3>
+      ),
+      h4: ({ children }) => (
+        <h4 className="text-base font-semibold text-text mt-2 mb-1">
+          {children}
+        </h4>
+      ),
+      h5: ({ children }) => (
+        <h5 className="text-sm font-semibold text-text mt-2 mb-1">
+          {children}
+        </h5>
+      ),
+      h6: ({ children }) => (
+        <h6 className="text-sm font-medium text-text2 mt-2 mb-1">{children}</h6>
+      ),
 
-    // Empty line — skip
-    if (line.trim() === "") {
-      i++;
-      continue;
-    }
+      // 段落
+      p: ({ children }) => <p className="my-2 text-text">{children}</p>,
 
-    // Code block
-    if (line.startsWith("```")) {
-      const codeLines: string[] = [];
-      i++;
-      while (i < lines.length && !lines[i].startsWith("```")) {
-        codeLines.push(lines[i]);
-        i++;
-      }
-      i++; // skip closing ```
-      elements.push(
-        <pre
-          key={key++}
-          className="bg-bg-warm rounded p-3 overflow-x-auto my-2"
-        >
-          <code className="text-sm font-mono text-text">
-            {codeLines.join("\n")}
+      // リスト
+      ul: ({ children }) => (
+        <ul className="list-disc list-inside my-2 space-y-0.5 text-text">
+          {children}
+        </ul>
+      ),
+      ol: ({ children }) => (
+        <ol className="list-decimal list-inside my-2 space-y-0.5 text-text">
+          {children}
+        </ol>
+      ),
+      li: ({ children, ...props }) => {
+        // チェックリストの場合（className に "task-list-item" が含まれる）
+        const className = (props as Record<string, unknown>).className as
+          | string
+          | undefined;
+        if (className?.includes("task-list-item")) {
+          return <li className="list-none">{children}</li>;
+        }
+        return <li>{children}</li>;
+      },
+
+      // チェックボックス（remark-gfm）
+      input: ({ checked, type }) => {
+        if (type === "checkbox") {
+          return (
+            <input
+              type="checkbox"
+              checked={checked}
+              readOnly
+              className="mr-1.5 accent-accent"
+            />
+          );
+        }
+        return <input type={type} />;
+      },
+
+      // コードブロック
+      pre: ({ children }) => (
+        <pre className="bg-bg-warm rounded p-3 overflow-x-auto my-2">
+          {children}
+        </pre>
+      ),
+      code: ({ children, className }) => {
+        // コードブロック内のcode（classNameあり）vs インラインコード
+        const isBlock = className?.startsWith("language-");
+        if (isBlock) {
+          return (
+            <code className="text-sm font-mono text-text">{children}</code>
+          );
+        }
+        return (
+          <code className="bg-bg-warm text-sm px-1 py-0.5 rounded font-mono">
+            {children}
           </code>
-        </pre>,
-      );
-      continue;
-    }
-
-    // Headings
-    const headingMatch = line.match(/^(#{1,3})\s+(.+)$/);
-    if (headingMatch) {
-      const level = headingMatch[1].length;
-      const content = formatInline(headingMatch[2]);
-      if (level === 1) {
-        elements.push(
-          <h1 key={key++} className="text-2xl font-bold text-text mt-4 mb-2">
-            {content}
-          </h1>,
         );
-      } else if (level === 2) {
-        elements.push(
-          <h2 key={key++} className="text-xl font-bold text-text mt-3 mb-2">
-            {content}
-          </h2>,
+      },
+
+      // テーブル
+      table: ({ children }) => (
+        <div className="overflow-x-auto my-2">
+          <table className="min-w-full border-collapse border border-border text-sm">
+            {children}
+          </table>
+        </div>
+      ),
+      thead: ({ children }) => <thead className="bg-bg-warm">{children}</thead>,
+      th: ({ children }) => (
+        <th className="border border-border px-3 py-1.5 text-left font-medium text-text">
+          {children}
+        </th>
+      ),
+      td: ({ children }) => (
+        <td className="border border-border px-3 py-1.5 text-text">
+          {children}
+        </td>
+      ),
+
+      // 引用
+      blockquote: ({ children }) => (
+        <blockquote className="border-l-4 border-border pl-4 my-2 text-text2 italic">
+          {children}
+        </blockquote>
+      ),
+
+      // 水平線
+      hr: () => <hr className="my-4 border-border" />,
+
+      // リンク
+      a: ({ href, children }) => {
+        // MDファイルへのリンク → onLinkClick で処理
+        if (href?.endsWith(".md") && onLinkClick && baseMdPath) {
+          return (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                const resolvedPath = resolveRelativePath(href, baseMdPath);
+                if (resolvedPath) onLinkClick(resolvedPath);
+              }}
+              className="text-accent underline hover:opacity-80 cursor-pointer"
+            >
+              {children}
+            </button>
+          );
+        }
+        // 外部リンク
+        return (
+          <a
+            href={href}
+            className="text-accent underline hover:opacity-80"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {children}
+          </a>
         );
-      } else {
-        elements.push(
-          <h3 key={key++} className="text-lg font-semibold text-text mt-2 mb-1">
-            {content}
-          </h3>,
-        );
-      }
-      i++;
-      continue;
-    }
+      },
 
-    // List items
-    if (/^[-*]\s+/.test(line)) {
-      const items: ReactNode[] = [];
-      while (i < lines.length && /^[-*]\s+/.test(lines[i])) {
-        const itemText = lines[i].replace(/^[-*]\s+/, "");
-        items.push(<li key={key++}>{formatInline(itemText)}</li>);
-        i++;
-      }
-      elements.push(
-        <ul
-          key={key++}
-          className="list-disc list-inside my-2 space-y-0.5 text-text"
-        >
-          {items}
-        </ul>,
-      );
-      continue;
-    }
+      // 強調
+      strong: ({ children }) => (
+        <strong className="font-bold">{children}</strong>
+      ),
+      em: ({ children }) => <em className="italic">{children}</em>,
+      del: ({ children }) => (
+        <del className="line-through text-text-m">{children}</del>
+      ),
 
-    // Paragraph — collect consecutive non-special lines
-    const paraLines: string[] = [];
-    while (
-      i < lines.length &&
-      lines[i].trim() !== "" &&
-      !lines[i].startsWith("```") &&
-      !lines[i].match(/^#{1,3}\s+/) &&
-      !/^[-*]\s+/.test(lines[i])
-    ) {
-      paraLines.push(lines[i]);
-      i++;
-    }
-    if (paraLines.length > 0) {
-      elements.push(
-        <p key={key++} className="my-2 text-text">
-          {formatInline(paraLines.join(" "))}
-        </p>,
-      );
-    }
-  }
-
-  return elements;
-}
-
-function formatInline(text: string): ReactNode[] {
-  const parts: ReactNode[] = [];
-  const regex = /(\*\*(.+?)\*\*|`([^`]+)`)/g;
-  let lastIndex = 0;
-  let key = 0;
-  let match: RegExpExecArray | null = regex.exec(text);
-
-  while (match !== null) {
-    if (match.index > lastIndex) {
-      parts.push(text.slice(lastIndex, match.index));
-    }
-    if (match[2]) {
-      parts.push(<strong key={key++}>{match[2]}</strong>);
-    } else if (match[3]) {
-      parts.push(
-        <code
-          key={key++}
-          className="bg-bg-warm text-sm px-1 py-0.5 rounded font-mono"
-        >
-          {match[3]}
-        </code>,
-      );
-    }
-    lastIndex = regex.lastIndex;
-    match = regex.exec(text);
-  }
-
-  if (lastIndex < text.length) {
-    parts.push(text.slice(lastIndex));
-  }
-
-  return parts;
-}
-
-export function TaskContent({ body }: { body: string }) {
-  const elements = useMemo(() => parseMarkdown(body), [body]);
+      // 画像（ローカルツールなので最小限対応）
+      img: ({ src, alt }) => (
+        <span className="text-text-m text-sm">[画像: {alt || src}]</span>
+      ),
+    }),
+    [onLinkClick, baseMdPath],
+  );
 
   if (!body.trim()) {
     return (
@@ -151,5 +189,11 @@ export function TaskContent({ body }: { body: string }) {
     );
   }
 
-  return <div className="py-2">{elements}</div>;
+  return (
+    <div className="py-2">
+      <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+        {body}
+      </ReactMarkdown>
+    </div>
+  );
 }

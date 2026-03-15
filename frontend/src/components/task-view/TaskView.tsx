@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { useTaskSessions } from "../../hooks/useTaskSessions.ts";
 import type { SessionResponse } from "../../lib/types.ts";
+import { MdViewer } from "./MdViewer.tsx";
 import { TaskInfoPanel } from "./TaskInfoPanel.tsx";
 import { TerminalPane } from "./TerminalPane.tsx";
 
@@ -20,11 +22,30 @@ export function TaskView({ taskId }: { taskId: string }) {
   const { data: sessions } = useTaskSessions(taskId);
   const selectedSession = selectSession(sessions);
 
+  // MDビューワーの状態
+  const [viewingFile, setViewingFile] = useState<string | null>(null);
+
+  function handleMdLinkClick(path: string) {
+    setViewingFile(path);
+  }
+
+  function handleCloseViewer() {
+    setViewingFile(null);
+  }
+
   return (
     <div className="flex h-full">
-      {/* Left: TaskInfoPanel */}
+      {/* Left: TaskInfoPanel or MdViewer */}
       <div className="w-[38%] min-w-[320px] max-w-[480px] border-r border-border bg-bg-card">
-        <TaskInfoPanel taskId={taskId} />
+        {viewingFile ? (
+          <MdViewer
+            filePath={viewingFile}
+            onClose={handleCloseViewer}
+            onLinkClick={handleMdLinkClick}
+          />
+        ) : (
+          <TaskInfoPanel taskId={taskId} onMdLinkClick={handleMdLinkClick} />
+        )}
       </div>
 
       {/* Right: TerminalPane */}

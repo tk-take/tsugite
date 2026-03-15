@@ -30,7 +30,12 @@ function Toast({ message, onClose }: { message: string; onClose: () => void }) {
   );
 }
 
-export function TaskInfoPanel({ taskId }: { taskId: string }) {
+interface TaskInfoPanelProps {
+  taskId: string;
+  onMdLinkClick?: (path: string) => void;
+}
+
+export function TaskInfoPanel({ taskId, onMdLinkClick }: TaskInfoPanelProps) {
   const { data: task, error, isLoading } = useTask(taskId);
   const { data: sessions } = useTaskSessions(taskId);
   const { mutate } = useSWRConfig();
@@ -149,7 +154,13 @@ export function TaskInfoPanel({ taskId }: { taskId: string }) {
 
       {/* Tab content */}
       <div className="flex-1 overflow-y-auto p-4">
-        {activeTab === "content" && <TaskContent body={task.body} />}
+        {activeTab === "content" && (
+          <TaskContent
+            body={task.body}
+            onLinkClick={onMdLinkClick}
+            baseMdPath={task.md_relative_path ?? undefined}
+          />
+        )}
         {activeTab === "sessions" && (
           <SessionHistory taskId={taskId} onError={showError} />
         )}

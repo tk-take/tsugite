@@ -1,6 +1,7 @@
 """Task business logic."""
 
 import logging
+from pathlib import Path
 
 import aiosqlite
 
@@ -16,6 +17,15 @@ from app.tasks.schemas import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _compute_md_relative_path(md_path: str) -> str | None:
+    """Compute taskbase-relative path from an absolute md_path."""
+    try:
+        md_abs = Path(md_path).expanduser().resolve()
+        return str(md_abs.relative_to(config.TASKBASE_DIR.resolve()))
+    except ValueError:
+        return None
 
 
 class TaskService:
@@ -49,18 +59,20 @@ class TaskService:
                 logger.warning("Failed to clean up MD file: %s", md_path)
             raise
 
-        return TaskDetail(body=create.body, **row)
+        md_rel = _compute_md_relative_path(row["md_path"])
+        return TaskDetail(body=create.body, md_relative_path=md_rel, **row)
 
     async def get_task(self, db: aiosqlite.Connection, task_id: str) -> TaskDetail:
         row = await repository.get_by_id(db, task_id)
         if row is None:
             raise TaskNotFound(task_id)
 
+        md_rel = _compute_md_relative_path(row["md_path"])
         md_data = md_store.read_full(row["md_path"])
         if md_data is None:
-            return TaskDetail(**row, md_missing=True)
+            return TaskDetail(**row, md_relative_path=md_rel, md_missing=True)
 
-        return TaskDetail(**row, body=md_data.get("body", ""))
+        return TaskDetail(**row, body=md_data.get("body", ""), md_relative_path=md_rel)
 
     async def list_tasks(
         self, db: aiosqlite.Connection, status: TaskStatus | None = None
@@ -69,7 +81,10 @@ class TaskService:
         results = []
         for row in rows:
             missing = not md_store.exists(row["md_path"])
-            results.append(TaskSummary(**row, md_missing=missing))
+            md_rel = _compute_md_relative_path(row["md_path"])
+            results.append(
+                TaskSummary(**row, md_missing=missing, md_relative_path=md_rel)
+            )
         return results
 
     async def update_task(
@@ -84,4 +99,5 @@ class TaskService:
             raise TaskNotFound(task_id)
 
         missing = not md_store.exists(row["md_path"])
-        return TaskSummary(**row, md_missing=missing)
+        md_rel = _compute_md_relative_path(row["md_path"])
+        return TaskSummary(**row, md_missing=missing, md_relative_path=md_rel)

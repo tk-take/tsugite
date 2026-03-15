@@ -10,6 +10,7 @@ from app.db.connection import init_db
 from app.events.ws_handler import events_ws_handler
 from app.exception_handlers import task_manager_error_handler
 from app.exceptions import TaskManagerError
+from app.files.router import router as files_router
 from app.hooks.router import router as hooks_router
 from app.sessions.hooks_config import ensure_hooks_config
 from app.sessions.router import router as sessions_router
@@ -51,6 +52,7 @@ app.add_exception_handler(TaskManagerError, task_manager_error_handler)
 app.include_router(tasks_router)
 app.include_router(sessions_router)
 app.include_router(hooks_router)
+app.include_router(files_router)
 app.include_router(terminal_router)
 
 

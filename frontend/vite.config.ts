@@ -16,6 +16,9 @@ export default defineConfig({
       "/hooks": {
         target: "http://localhost:8000",
       },
+      "/files": {
+        target: "http://localhost:8000",
+      },
       "/health": {
         target: "http://localhost:8000",
       },
