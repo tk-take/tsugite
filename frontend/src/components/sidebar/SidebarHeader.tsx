@@ -1,0 +1,55 @@
+interface SidebarHeaderProps {
+  sidebarTab: "tasks" | "list";
+  onTabChange: (tab: "tasks" | "list") => void;
+  onCreateClick: () => void;
+}
+
+export function SidebarHeader({
+  sidebarTab,
+  onTabChange,
+  onCreateClick,
+}: SidebarHeaderProps) {
+  return (
+    <div>
+      <div className="flex items-center justify-between px-4 py-3">
+        <div className="flex items-center gap-2">
+          <span className="bg-accent text-white text-xs font-bold px-1.5 py-0.5 rounded">
+            TM
+          </span>
+          <span className="font-semibold text-text">Task Manager</span>
+        </div>
+        <button
+          type="button"
+          onClick={onCreateClick}
+          className="w-7 h-7 flex items-center justify-center rounded-md hover:bg-bg-warm text-text2 hover:text-text transition-colors"
+        >
+          +
+        </button>
+      </div>
+      <div className="flex mx-4 mb-3 bg-bg-warm rounded-md p-0.5">
+        <button
+          type="button"
+          onClick={() => onTabChange("tasks")}
+          className={`flex-1 text-sm py-1 rounded transition-colors ${
+            sidebarTab === "tasks"
+              ? "bg-bg-card text-text font-medium shadow-sm"
+              : "text-text2 hover:text-text"
+          }`}
+        >
+          タスク
+        </button>
+        <button
+          type="button"
+          onClick={() => onTabChange("list")}
+          className={`flex-1 text-sm py-1 rounded transition-colors ${
+            sidebarTab === "list"
+              ? "bg-bg-card text-text font-medium shadow-sm"
+              : "text-text2 hover:text-text"
+          }`}
+        >
+          一覧
+        </button>
+      </div>
+    </div>
+  );
+}

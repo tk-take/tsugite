@@ -1,0 +1,189 @@
+import { FitAddon } from "@xterm/addon-fit";
+import { WebLinksAddon } from "@xterm/addon-web-links";
+import { Terminal } from "@xterm/xterm";
+import { useEffect, useRef, useState } from "react";
+
+type TerminalStatus = "connecting" | "connected" | "disconnected" | "error";
+
+interface UseTerminalOptions {
+  sessionId: string | null;
+  containerRef: React.RefObject<HTMLDivElement | null>;
+}
+
+interface UseTerminalReturn {
+  status: TerminalStatus;
+}
+
+export function useTerminal({
+  sessionId,
+  containerRef,
+}: UseTerminalOptions): UseTerminalReturn {
+  const [status, setStatus] = useState<TerminalStatus>("disconnected");
+  const terminalRef = useRef<Terminal | null>(null);
+  const wsRef = useRef<WebSocket | null>(null);
+  const fitAddonRef = useRef<FitAddon | null>(null);
+  const retriesRef = useRef(0);
+  const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const resizeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (!sessionId || !containerRef.current) {
+      setStatus("disconnected");
+      return;
+    }
+
+    const container = containerRef.current;
+
+    // Create terminal
+    const terminal = new Terminal({
+      cursorBlink: true,
+      fontSize: 14,
+      fontFamily: "'SF Mono', 'Menlo', 'Monaco', 'Courier New', monospace",
+      theme: {
+        background: "#1C1917",
+        foreground: "#E7E5E4",
+        cursor: "#E7E5E4",
+      },
+      convertEol: true,
+      scrollback: 5000,
+    });
+
+    const fitAddon = new FitAddon();
+    terminal.loadAddon(fitAddon);
+    terminal.loadAddon(new WebLinksAddon());
+
+    terminal.open(container);
+    fitAddon.fit();
+
+    terminalRef.current = terminal;
+    fitAddonRef.current = fitAddon;
+
+    // WebSocket connection
+    let disposed = false;
+
+    function connect() {
+      if (disposed) return;
+
+      const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+      const ws = new WebSocket(
+        `${protocol}//${window.location.host}/ws/terminal/${sessionId}`,
+      );
+      ws.binaryType = "arraybuffer";
+      wsRef.current = ws;
+      setStatus("connecting");
+
+      ws.onopen = () => {
+        if (disposed) {
+          ws.close();
+          return;
+        }
+        retriesRef.current = 0;
+        setStatus("connected");
+      };
+
+      ws.onmessage = (event) => {
+        if (disposed) return;
+        if (event.data instanceof ArrayBuffer) {
+          terminal.write(new Uint8Array(event.data));
+        }
+      };
+
+      ws.onclose = (event) => {
+        if (disposed) return;
+
+        // Handle custom close codes
+        if (event.code === 4404) {
+          terminal.write("\r\n\x1b[31m[セッションが見つかりません]\x1b[0m\r\n");
+          setStatus("error");
+          return;
+        }
+        if (event.code === 4410) {
+          terminal.write(
+            "\r\n\x1b[31m[tmuxセッションが終了しました]\x1b[0m\r\n",
+          );
+          setStatus("error");
+          return;
+        }
+
+        setStatus("disconnected");
+
+        // Auto-reconnect with exponential backoff
+        if (retriesRef.current < 10) {
+          const delay = Math.min(1000 * 2 ** retriesRef.current, 30000);
+          retriesRef.current += 1;
+          reconnectTimerRef.current = setTimeout(connect, delay);
+        } else {
+          terminal.write(
+            "\r\n\x1b[31m[接続に失敗しました。ページをリロードしてください]\x1b[0m\r\n",
+          );
+          setStatus("error");
+        }
+      };
+
+      ws.onerror = () => {
+        // onclose will fire after onerror, handling reconnection there
+      };
+    }
+
+    connect();
+
+    // Input relay
+    const onDataDisposable = terminal.onData((data) => {
+      const ws = wsRef.current;
+      if (ws?.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: "input", data }));
+      }
+    });
+
+    // Resize handling with debounce
+    function sendResize() {
+      const ws = wsRef.current;
+      if (ws?.readyState === WebSocket.OPEN && fitAddonRef.current) {
+        fitAddonRef.current.fit();
+        const dims = fitAddonRef.current.proposeDimensions();
+        if (dims) {
+          ws.send(
+            JSON.stringify({
+              type: "resize",
+              cols: dims.cols,
+              rows: dims.rows,
+            }),
+          );
+        }
+      }
+    }
+
+    const resizeObserver = new ResizeObserver(() => {
+      if (resizeTimerRef.current) {
+        clearTimeout(resizeTimerRef.current);
+      }
+      resizeTimerRef.current = setTimeout(() => {
+        if (!disposed) {
+          sendResize();
+        }
+      }, 100);
+    });
+
+    resizeObserver.observe(container);
+
+    // Cleanup
+    return () => {
+      disposed = true;
+      if (reconnectTimerRef.current) {
+        clearTimeout(reconnectTimerRef.current);
+      }
+      if (resizeTimerRef.current) {
+        clearTimeout(resizeTimerRef.current);
+      }
+      resizeObserver.disconnect();
+      onDataDisposable.dispose();
+      wsRef.current?.close();
+      wsRef.current = null;
+      terminal.dispose();
+      terminalRef.current = null;
+      fitAddonRef.current = null;
+    };
+  }, [sessionId, containerRef]);
+
+  return { status };
+}
