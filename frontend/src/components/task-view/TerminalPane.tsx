@@ -50,7 +50,7 @@ export function TerminalPane({ session }: TerminalPaneProps) {
       {activeSessionId ? (
         <div ref={containerRef} className="flex-1 bg-bg-terminal" />
       ) : (
-        <TerminalPlaceholder tmuxName={session?.tmux_name ?? null} />
+        <TerminalPlaceholder />
       )}
     </div>
   );

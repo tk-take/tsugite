@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useResizable } from "../../hooks/useResizable.ts";
 import { useTaskSessions } from "../../hooks/useTaskSessions.ts";
 import type { SessionResponse } from "../../lib/types.ts";
 import { MdViewer } from "./MdViewer.tsx";
@@ -22,6 +23,13 @@ export function TaskView({ taskId }: { taskId: string }) {
   const { data: sessions } = useTaskSessions(taskId);
   const selectedSession = selectSession(sessions);
 
+  const containerRef = useRef<HTMLDivElement>(null);
+  const { width: leftWidth, handleMouseDown } = useResizable({
+    minWidth: 320,
+    maxWidth: 1200,
+    containerRef,
+  });
+
   // MDビューワーの状態
   const [viewingFile, setViewingFile] = useState<string | null>(null);
 
@@ -34,9 +42,12 @@ export function TaskView({ taskId }: { taskId: string }) {
   }
 
   return (
-    <div className="flex h-full">
+    <div ref={containerRef} className="flex h-full">
       {/* Left: TaskInfoPanel or MdViewer */}
-      <div className="w-[38%] min-w-[320px] max-w-[480px] border-r border-border bg-bg-card">
+      <div
+        className="shrink-0 overflow-hidden border-r border-border bg-bg-card"
+        style={{ width: leftWidth }}
+      >
         {viewingFile ? (
           <MdViewer
             filePath={viewingFile}
@@ -48,8 +59,14 @@ export function TaskView({ taskId }: { taskId: string }) {
         )}
       </div>
 
+      {/* Resize handle */}
+      <div
+        className="shrink-0 w-1.5 cursor-col-resize bg-transparent hover:bg-border active:bg-accent transition-colors"
+        onMouseDown={handleMouseDown}
+      />
+
       {/* Right: TerminalPane */}
-      <div className="flex-1">
+      <div className="flex-1 min-w-0">
         <TerminalPane session={selectedSession ?? null} />
       </div>
     </div>
