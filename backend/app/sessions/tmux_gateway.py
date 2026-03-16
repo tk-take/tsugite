@@ -66,7 +66,7 @@ async def new_session(
     if env:
         for key, value in env.items():
             args.extend(["-e", f"{key}={value}"])
-    args.append(f"claude; tmux kill-session -t {shlex.quote(name)}")
+    args.append(f"claude --theme light --model sonnet; tmux kill-session -t {shlex.quote(name)}")
     await _run_tmux(*args)
 
 

@@ -40,9 +40,10 @@ export function useTerminal({
       fontSize: 14,
       fontFamily: "'SF Mono', 'Menlo', 'Monaco', 'Courier New', monospace",
       theme: {
-        background: "#1C1917",
-        foreground: "#E7E5E4",
-        cursor: "#E7E5E4",
+        background: "#faf8f3",
+        foreground: "#3d3329",
+        cursor: "#3d3329",
+        selectionBackground: "#ddd5c8",
       },
       convertEol: true,
       scrollback: 5000,

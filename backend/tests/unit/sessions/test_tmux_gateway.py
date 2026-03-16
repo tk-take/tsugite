@@ -84,7 +84,7 @@ class TestNewSession:
             "-d",
             "-s",
             "task-001-1",
-            "claude; tmux kill-session -t task-001-1",
+            "claude --theme light --model sonnet; tmux kill-session -t task-001-1",
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )
@@ -108,7 +108,7 @@ class TestNewSession:
             "TASK_ID=task-001",
             "-e",
             "SESSION_ID=abc-123",
-            "claude; tmux kill-session -t task-001-1",
+            "claude --theme light --model sonnet; tmux kill-session -t task-001-1",
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )
@@ -130,7 +130,7 @@ class TestNewSession:
             "task-001-1",
             "-c",
             "/tmp/taskbase",
-            "claude; tmux kill-session -t task-001-1",
+            "claude --theme light --model sonnet; tmux kill-session -t task-001-1",
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )
@@ -155,7 +155,7 @@ class TestNewSession:
             "/tmp/taskbase",
             "-e",
             "TASK_ID=task-001",
-            "claude; tmux kill-session -t task-001-1",
+            "claude --theme light --model sonnet; tmux kill-session -t task-001-1",
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )
