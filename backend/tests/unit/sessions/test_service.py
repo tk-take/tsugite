@@ -106,10 +106,11 @@ class TestDispatch:
         assert result.tmux_alive is True
         assert result.tmux_name == "task-001-3"
 
-        # Verify tmux session created with correct name
+        # Verify tmux session created with correct name and working_dir
         mock_tmux.new_session.assert_called_once()
         call_args = mock_tmux.new_session.call_args
         assert call_args[0][0] == "task-001-3"  # tmux_name = task_id-3
+        assert call_args[1]["working_dir"] is not None  # TASKBASE_DIR passed
 
         # Claude is launched via wrap command in new_session, not send_keys
         mock_tmux.send_keys.assert_not_called()

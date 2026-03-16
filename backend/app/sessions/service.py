@@ -7,6 +7,7 @@ from uuid import uuid4
 
 import aiosqlite
 
+from app.config import TASKBASE_DIR
 from app.exceptions import (
     ActiveSessionExists,
     MdFileNotFound,
@@ -66,7 +67,9 @@ async def dispatch(db: aiosqlite.Connection, task_id: str) -> SessionResponse:
     # 10. Start tmux session
     try:
         await tmux_gateway.new_session(
-            tmux_name, env={"TASK_ID": task_id, "SESSION_ID": session_id}
+            tmux_name,
+            env={"TASK_ID": task_id, "SESSION_ID": session_id},
+            working_dir=TASKBASE_DIR,
         )
     except Exception:
         # 11. Compensate on tmux failure
@@ -79,13 +82,13 @@ async def dispatch(db: aiosqlite.Connection, task_id: str) -> SessionResponse:
     # 13. Send MD content as initial prompt
     await tmux_gateway.send_text_via_buffer(tmux_name, task.body)
 
-    # 15. Update task status if needed
+    # 14. Update task status if needed
     if task.status == TaskStatus.todo:
         await _task_service.update_task(
             db, task_id, TaskUpdate(status=TaskStatus.in_progress)
         )
 
-    # 16. Return session response
+    # 15. Return session response
     session = await session_repository.get_by_id(db, session_id)
     return SessionResponse(**session, tmux_alive=True)  # type: ignore[arg-type]
 

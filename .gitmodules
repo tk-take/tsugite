@@ -1,0 +1,3 @@
+[submodule "taskbase"]
+	path = taskbase
+	url = https://github.com/tk-take/tsugite-taskbase.git

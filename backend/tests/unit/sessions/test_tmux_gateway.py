@@ -5,6 +5,7 @@ without requiring actual tmux installation.
 """
 
 import asyncio
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -107,6 +108,53 @@ class TestNewSession:
             "TASK_ID=task-001",
             "-e",
             "SESSION_ID=abc-123",
+            "claude; tmux kill-session -t task-001-1",
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+
+    @pytest.mark.asyncio
+    async def test_creates_session_with_working_dir(self, mock_subprocess):
+        mock_subprocess.return_value = _make_mock_process(returncode=0)
+
+        await tmux_gateway.new_session(
+            "task-001-1",
+            working_dir=Path("/tmp/taskbase"),
+        )
+
+        mock_subprocess.assert_called_once_with(
+            "tmux",
+            "new-session",
+            "-d",
+            "-s",
+            "task-001-1",
+            "-c",
+            "/tmp/taskbase",
+            "claude; tmux kill-session -t task-001-1",
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+
+    @pytest.mark.asyncio
+    async def test_creates_session_with_env_and_working_dir(self, mock_subprocess):
+        mock_subprocess.return_value = _make_mock_process(returncode=0)
+
+        await tmux_gateway.new_session(
+            "task-001-1",
+            env={"TASK_ID": "task-001"},
+            working_dir=Path("/tmp/taskbase"),
+        )
+
+        mock_subprocess.assert_called_once_with(
+            "tmux",
+            "new-session",
+            "-d",
+            "-s",
+            "task-001-1",
+            "-c",
+            "/tmp/taskbase",
+            "-e",
+            "TASK_ID=task-001",
             "claude; tmux kill-session -t task-001-1",
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,

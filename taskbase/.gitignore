@@ -1,8 +1,0 @@
-# タスクデータはpushしない
-tasks/*.md
-tasks/archive/*.md
-daily/*.md
-projects/*.md
-
-# テンプレートはpush対象（除外）
-!tasks/_template.md

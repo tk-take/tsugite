@@ -48,14 +48,21 @@ async def is_available() -> bool:
         return False
 
 
-async def new_session(name: str, env: dict[str, str] | None = None) -> None:
+async def new_session(
+    name: str,
+    env: dict[str, str] | None = None,
+    working_dir: Path | None = None,
+) -> None:
     """Create a new detached tmux session.
 
     Args:
         name: Session name.
         env: Environment variables to set via -e flags.
+        working_dir: Working directory for the session.
     """
     args = ["new-session", "-d", "-s", name]
+    if working_dir is not None:
+        args.extend(["-c", str(working_dir)])
     if env:
         for key, value in env.items():
             args.extend(["-e", f"{key}={value}"])
