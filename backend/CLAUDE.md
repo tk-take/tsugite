@@ -118,8 +118,8 @@ tests/
 
 | 変数名 | デフォルト値 | 用途 |
 |---|---|---|
-| `TSUGITE_DB_PATH` | `~/.task-manager/db.sqlite` | SQLiteファイルパス |
-| `TSUGITE_TASKS_DIR` | `~/tasks` | タスクMDファイルの保存先 |
+| `TSUGITE_DB_PATH` | `<project>/taskbase/db.sqlite` | SQLiteファイルパス |
+| `TSUGITE_TASKS_DIR` | `<project>/taskbase/tasks` | タスクMDファイルの保存先 |
 
 ## テスト
 

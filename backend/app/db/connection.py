@@ -5,7 +5,11 @@ from pathlib import Path
 
 import aiosqlite
 
-DB_PATH = Path(os.environ.get("TSUGITE_DB_PATH", "~/.task-manager/db.sqlite"))
+_PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent.parent
+
+DB_PATH = Path(
+    os.environ.get("TSUGITE_DB_PATH", str(_PROJECT_ROOT / "taskbase" / "db.sqlite"))
+)
 
 
 async def init_db(db_path: Path | None = None) -> None:
