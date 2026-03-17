@@ -133,9 +133,9 @@ export function ListView({ onTaskSelect }: ListViewProps) {
           />
         ))}
       </div>
-      <DragOverlay>
+      <DragOverlay dropAnimation={{ duration: 150 }}>
         {activeTask ? (
-          <div className="w-80">
+          <div className="w-72">
             <TaskCard
               task={activeTask}
               latestSession={latestSessionByTask.get(activeTask.id)}

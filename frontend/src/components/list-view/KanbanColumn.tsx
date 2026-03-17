@@ -1,6 +1,17 @@
 import { useDroppable } from "@dnd-kit/core";
-import type { SessionResponse, TaskSummary } from "../../lib/types.ts";
+import { useMemo } from "react";
+import type {
+  SessionResponse,
+  TaskPriority,
+  TaskSummary,
+} from "../../lib/types.ts";
 import { DraggableTaskCard } from "./DraggableTaskCard.tsx";
+
+const PRIORITY_WEIGHT: Record<TaskPriority, number> = {
+  high: 0,
+  medium: 1,
+  low: 2,
+};
 
 interface KanbanColumnProps {
   title: string;
@@ -19,6 +30,14 @@ export function KanbanColumn({
 }: KanbanColumnProps) {
   const { setNodeRef, isOver } = useDroppable({ id: status });
 
+  const sortedTasks = useMemo(
+    () =>
+      [...tasks].sort(
+        (a, b) => PRIORITY_WEIGHT[a.priority] - PRIORITY_WEIGHT[b.priority],
+      ),
+    [tasks],
+  );
+
   return (
     <div
       ref={setNodeRef}
@@ -33,10 +52,10 @@ export function KanbanColumn({
         </span>
       </div>
       <div className="flex-1 overflow-y-auto p-2 space-y-2">
-        {tasks.length === 0 && (
+        {sortedTasks.length === 0 && (
           <div className="text-xs text-text-m text-center py-4">タスクなし</div>
         )}
-        {tasks.map((task) => (
+        {sortedTasks.map((task) => (
           <DraggableTaskCard
             key={task.id}
             task={task}
