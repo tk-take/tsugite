@@ -24,6 +24,9 @@ frontend/dist/
 .idea/
 .vscode/
 
+# MCP
+.mcp.json
+
 # SQLite
 *.sqlite
 *.db
