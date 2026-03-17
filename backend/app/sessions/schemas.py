@@ -21,4 +21,5 @@ class SessionResponse(BaseModel):
     started_at: str
     ended_at: str | None = None
     status: SessionStatus
+    status_changed_at: str | None = None
     tmux_alive: bool = False

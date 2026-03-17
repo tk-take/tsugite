@@ -23,6 +23,8 @@ function AppContent() {
     setSidebarTab(tab);
     if (tab === "list") {
       setCurrentView("list");
+    } else {
+      setCurrentView("task");
     }
   }
 

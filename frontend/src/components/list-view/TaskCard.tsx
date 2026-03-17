@@ -15,7 +15,7 @@ export function TaskCard({ task, latestSession, onClick }: TaskCardProps) {
   return (
     <button
       type="button"
-      className="bg-bg-card rounded-lg border border-border p-4 text-left cursor-pointer hover:shadow-md transition-shadow"
+      className="w-full bg-bg-card rounded-lg border border-border p-4 text-left cursor-pointer hover:shadow-md transition-shadow"
       onClick={() => onClick(task.id)}
     >
       <div className="flex items-center gap-2 mb-2">

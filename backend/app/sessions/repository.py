@@ -13,8 +13,8 @@ async def insert(
     """Insert a new session and return it as a dict."""
     await db.execute(
         """
-        INSERT INTO sessions (id, task_id, tmux_name, status)
-        VALUES (?, ?, ?, ?)
+        INSERT INTO sessions (id, task_id, tmux_name, status, status_changed_at)
+        VALUES (?, ?, ?, ?, datetime('now'))
         """,
         (id, task_id, tmux_name, status),
     )
@@ -92,12 +92,14 @@ async def update_status(
     """
     if ended_at is not None:
         await db.execute(
-            "UPDATE sessions SET status = ?, ended_at = ? WHERE id = ?",
+            "UPDATE sessions SET status = ?, ended_at = ?,"
+            " status_changed_at = datetime('now') WHERE id = ?",
             (status, ended_at, id),
         )
     else:
         await db.execute(
-            "UPDATE sessions SET status = ? WHERE id = ?",
+            "UPDATE sessions SET status = ?,"
+            " status_changed_at = datetime('now') WHERE id = ?",
             (status, id),
         )
     await db.commit()

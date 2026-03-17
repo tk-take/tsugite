@@ -23,29 +23,34 @@ function classifyTasks(tasks: TaskSummary[], sessions: SessionResponse[]) {
     }
   }
 
-  const waiting: TaskWithSession[] = [];
-  const active: TaskWithSession[] = [];
-  const other: TaskWithSession[] = [];
+  const withTmux: TaskWithSession[] = [];
+  const withoutTmux: TaskWithSession[] = [];
 
   for (const task of tasks) {
-    if (task.status === "done" || task.status === "archive") continue;
+    if (task.status !== "in_progress") continue;
     const latestSession = latestSessionByTask.get(task.id);
-    if (
-      task.status === "in_progress" &&
-      latestSession?.status === "suspended"
-    ) {
-      waiting.push({ ...task, latestSession });
-    } else if (
-      task.status === "in_progress" &&
-      latestSession?.status === "running"
-    ) {
-      active.push({ ...task, latestSession });
+    if (latestSession?.tmux_alive) {
+      withTmux.push({ ...task, latestSession });
     } else {
-      other.push({ ...task, latestSession });
+      withoutTmux.push({ ...task, latestSession });
     }
   }
 
-  return { waiting, active, other };
+  // tmux ありグループ: suspended/stopped が上(status_changed_at昇順)、running が下
+  withTmux.sort((a, b) => {
+    const aIsRunning = a.latestSession?.status === "running" ? 1 : 0;
+    const bIsRunning = b.latestSession?.status === "running" ? 1 : 0;
+    if (aIsRunning !== bIsRunning) return aIsRunning - bIsRunning;
+    // 同グループ内: status_changed_at 昇順
+    const aTime = a.latestSession?.status_changed_at ?? "";
+    const bTime = b.latestSession?.status_changed_at ?? "";
+    return aTime.localeCompare(bTime);
+  });
+
+  // tmux なしグループ: updated_at 降順
+  withoutTmux.sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+
+  return { withTmux, withoutTmux };
 }
 
 const connectionLabels = {
@@ -53,6 +58,15 @@ const connectionLabels = {
   reconnecting: { text: "再接続中", color: "bg-yellow-500" },
   disconnected: { text: "未接続", color: "bg-gray-400" },
 } as const;
+
+function getItemCategory(
+  task: TaskWithSession,
+  sectionCategory: "tmux" | "other",
+): "waiting" | "active" | "other" {
+  if (sectionCategory === "other") return "other";
+  // tmux セクション: running → active, それ以外(suspended/stopped) → waiting
+  return task.latestSession?.status === "running" ? "active" : "waiting";
+}
 
 function TaskSection({
   label,
@@ -65,7 +79,7 @@ function TaskSection({
   label: string;
   count: number;
   tasks: TaskWithSession[];
-  category: "waiting" | "active" | "other";
+  category: "tmux" | "other";
   selectedTaskId: string | null;
   onTaskSelect: (taskId: string) => void;
 }) {
@@ -81,7 +95,7 @@ function TaskSection({
           key={task.id}
           task={task}
           selected={task.id === selectedTaskId}
-          category={category}
+          category={getItemCategory(task, category)}
           onClick={() => onTaskSelect(task.id)}
         />
       ))}
@@ -104,7 +118,7 @@ export function Sidebar({
   const { data: sessions } = useSessions();
   const connectionStatus = useConnection();
 
-  const { waiting, active, other } = useMemo(
+  const { withTmux, withoutTmux } = useMemo(
     () => classifyTasks(tasks ?? [], sessions ?? []),
     [tasks, sessions],
   );
@@ -138,25 +152,17 @@ export function Sidebar({
         {!tasksLoading && !tasksError && (
           <>
             <TaskSection
-              label="要対応"
-              count={waiting.length}
-              tasks={waiting}
-              category="waiting"
+              label="セッション中"
+              count={withTmux.length}
+              tasks={withTmux}
+              category="tmux"
               selectedTaskId={selectedTaskId}
               onTaskSelect={onTaskSelect}
             />
             <TaskSection
-              label="実行中"
-              count={active.length}
-              tasks={active}
-              category="active"
-              selectedTaskId={selectedTaskId}
-              onTaskSelect={onTaskSelect}
-            />
-            <TaskSection
-              label="その他"
-              count={other.length}
-              tasks={other}
+              label="セッションなし"
+              count={withoutTmux.length}
+              tasks={withoutTmux}
               category="other"
               selectedTaskId={selectedTaskId}
               onTaskSelect={onTaskSelect}

@@ -31,6 +31,7 @@ export interface SessionResponse {
   started_at: string;
   ended_at: string | null;
   status: SessionStatus;
+  status_changed_at: string | null;
   tmux_alive: boolean;
 }
 
