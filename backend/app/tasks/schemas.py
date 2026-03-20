@@ -24,11 +24,13 @@ class TaskCreate(BaseModel):
     body: str = ""
     priority: TaskPriority = TaskPriority.medium
     tags: list[str] = []
+    project_id: str | None = None
 
 
 class TaskUpdate(BaseModel):
     status: TaskStatus | None = None
     priority: TaskPriority | None = None
+    project_id: str | None = None
 
 
 class TaskSummary(BaseModel):
@@ -44,6 +46,7 @@ class TaskSummary(BaseModel):
     md_path: str
     md_relative_path: str | None = None
     md_missing: bool = False
+    project_id: str | None = None
 
 
 class TaskDetail(TaskSummary):

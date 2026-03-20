@@ -14,6 +14,7 @@ def create(
     priority: str = "medium",
     tags: list[str] | None = None,
     body: str = "",
+    project: str | None = None,
 ) -> Path:
     """Create an MD file with frontmatter and return its path."""
     tasks_dir.mkdir(parents=True, exist_ok=True)
@@ -25,6 +26,8 @@ def create(
     post.metadata["priority"] = priority
     post.metadata["tags"] = tags or []
     post.metadata["created"] = date.today().isoformat()
+    if project is not None:
+        post.metadata["project"] = project
 
     md_path.write_text(frontmatter.dumps(post), encoding="utf-8")
     return md_path

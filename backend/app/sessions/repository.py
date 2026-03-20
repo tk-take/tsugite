@@ -6,7 +6,7 @@ import aiosqlite
 async def insert(
     db: aiosqlite.Connection,
     id: str,
-    task_id: str,
+    task_id: str | None,
     tmux_name: str,
     status: str,
     claude_session_id: str | None = None,
@@ -100,6 +100,45 @@ async def reactivate(db: aiosqlite.Connection, id: str) -> dict | None:
         "UPDATE sessions SET status = 'running', ended_at = NULL,"
         " status_changed_at = datetime('now') WHERE id = ?",
         (id,),
+    )
+    await db.commit()
+    return await get_by_id(db, id)
+
+
+async def get_active_task_creation_session(
+    db: aiosqlite.Connection,
+) -> dict | None:
+    """Get the most recent running task creation session (task_id IS NULL)."""
+    cursor = await db.execute(
+        """
+        SELECT * FROM sessions
+        WHERE task_id IS NULL AND status IN ('running', 'suspended', 'stopped')
+        ORDER BY started_at DESC LIMIT 1
+        """
+    )
+    row = await cursor.fetchone()
+    if row is None:
+        return None
+    return dict(row)
+
+
+async def max_task_creation_number(db: aiosqlite.Connection) -> int:
+    """Get the max number used in task-create-N tmux names."""
+    cursor = await db.execute(
+        "SELECT MAX(CAST(SUBSTR(tmux_name, 13) AS INTEGER)) "
+        "FROM sessions WHERE tmux_name LIKE 'task-create-%'"
+    )
+    row = await cursor.fetchone()
+    return row[0] or 0
+
+
+async def update_task_id(
+    db: aiosqlite.Connection, id: str, task_id: str
+) -> dict | None:
+    """Update the task_id for a session (NULL -> created task ID)."""
+    await db.execute(
+        "UPDATE sessions SET task_id = ? WHERE id = ?",
+        (task_id, id),
     )
     await db.commit()
     return await get_by_id(db, id)

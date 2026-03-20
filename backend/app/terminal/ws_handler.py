@@ -42,7 +42,7 @@ async def terminal_websocket(
         await event_bus.publish(
             SessionStatusChanged(
                 session_id=session_id,
-                task_id=session["task_id"],
+                task_id=session["task_id"] or "",
                 new_status="finished",
             )
         )
@@ -68,6 +68,7 @@ async def terminal_websocket(
 
     # 6. Register client
     relay.add_client(websocket)
+    logger.info("Client added for %s (total: %d)", tmux_name, len(relay._clients))
 
     try:
         # 7. Message loop
@@ -92,10 +93,13 @@ async def terminal_websocket(
                     logger.warning(
                         "resize-window failed for %s", tmux_name, exc_info=True
                     )
-    except WebSocketDisconnect:
-        pass
+    except (WebSocketDisconnect, RuntimeError):
+        logger.info("WebSocket disconnected for %s", tmux_name)
     finally:
         # 8. Cleanup
         relay.remove_client(websocket)
+        logger.info(
+            "Client removed for %s (remaining: %d)", tmux_name, len(relay._clients)
+        )
         if not relay._clients:
             await manager.remove(tmux_name)

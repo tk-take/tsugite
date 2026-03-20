@@ -36,6 +36,24 @@ class SessionStatusChanged(Event):
         }
 
 
+@dataclass
+class TaskCreated(Event):
+    """Fired when a task is created via a task creation session."""
+
+    type: str = field(default="task_created", init=False)
+    task_id: str = ""
+    session_id: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "type": self.type,
+            "data": {
+                "task_id": self.task_id,
+                "session_id": self.session_id,
+            },
+        }
+
+
 class EventBus:
     """In-process async event bus using asyncio.Queue."""
 

@@ -12,6 +12,7 @@ from app.exception_handlers import task_manager_error_handler
 from app.exceptions import TaskManagerError
 from app.files.router import router as files_router
 from app.hooks.router import router as hooks_router
+from app.projects.router import router as projects_router
 from app.sessions.hooks_config import ensure_hooks_config
 from app.sessions.router import router as sessions_router
 from app.tasks.router import router as tasks_router
@@ -52,6 +53,7 @@ app.include_router(tasks_router)
 app.include_router(sessions_router)
 app.include_router(hooks_router)
 app.include_router(files_router)
+app.include_router(projects_router)
 app.include_router(terminal_router)
 
 

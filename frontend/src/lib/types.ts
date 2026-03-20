@@ -7,6 +7,12 @@ export type TaskStatus =
 export type TaskPriority = "low" | "medium" | "high";
 export type SessionStatus = "running" | "suspended" | "stopped" | "finished";
 
+export interface Project {
+  id: string;
+  name: string;
+  description: string;
+}
+
 export interface TaskSummary {
   id: string;
   title: string;
@@ -18,6 +24,7 @@ export interface TaskSummary {
   md_path: string;
   md_missing: boolean;
   md_relative_path: string | null;
+  project_id: string | null;
 }
 
 export interface TaskDetail extends TaskSummary {
@@ -26,7 +33,7 @@ export interface TaskDetail extends TaskSummary {
 
 export interface SessionResponse {
   id: string;
-  task_id: string;
+  task_id: string | null;
   tmux_name: string;
   started_at: string;
   ended_at: string | null;
@@ -41,6 +48,7 @@ export interface TaskCreateInput {
   body: string;
   priority?: TaskPriority;
   tags?: string[];
+  project_id?: string | null;
 }
 
 export interface TaskUpdateInput {
@@ -59,6 +67,14 @@ export interface SessionStatusChangedEvent extends WsEvent {
     session_id: string;
     task_id: string;
     new_status: SessionStatus;
+  };
+}
+
+export interface TaskCreatedEvent extends WsEvent {
+  type: "task_created";
+  data: {
+    session_id: string;
+    task_id: string;
   };
 }
 

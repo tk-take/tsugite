@@ -61,6 +61,14 @@ class SessionNotResumable(TaskManagerError):
         )
 
 
+class InvalidProjectId(TaskManagerError):
+    status_code = 400
+    error_code = "INVALID_PROJECT_ID"
+
+    def __init__(self, project_id: str):
+        super().__init__(f"Project not found: {project_id}")
+
+
 class ActiveSessionExists(TaskManagerError):
     status_code = 409
     error_code = "ACTIVE_SESSION_EXISTS"

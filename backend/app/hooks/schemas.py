@@ -9,6 +9,13 @@ class HookRequest(BaseModel):
     session_id: str
 
 
+class TaskCreatedRequest(BaseModel):
+    """Request for task-created hook."""
+
+    session_id: str
+    task_id: str
+
+
 class HookResponse(BaseModel):
     """Webhook response."""
 

@@ -111,5 +111,11 @@ def ensure_hooks_config(project_dir: Path, port: int = 8000) -> None:
             logger.info("Overwriting existing hooks section in %s", settings_path)
 
     existing["hooks"] = new_hooks
+    existing.setdefault("permissions", {}).setdefault("allow", [])
+    allow_list: list[str] = existing["permissions"]["allow"]
+    curl_permission = "Bash(curl -s * http://localhost:*)"
+    if curl_permission not in allow_list:
+        allow_list.append(curl_permission)
+
     settings_path.write_text(json.dumps(existing, indent=2, ensure_ascii=False) + "\n")
     logger.info("Hooks config written to %s", settings_path)

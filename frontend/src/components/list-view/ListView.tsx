@@ -39,6 +39,7 @@ export function ListView({ onTaskSelect }: ListViewProps) {
     const map = new Map<string, SessionResponse>();
     if (sessions) {
       for (const session of sessions) {
+        if (!session.task_id) continue;
         const existing = map.get(session.task_id);
         if (!existing || session.started_at > existing.started_at) {
           map.set(session.task_id, session);

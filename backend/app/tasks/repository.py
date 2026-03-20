@@ -14,15 +14,16 @@ async def insert(
     status: str = "todo",
     priority: str = "medium",
     tags: list[str] | None = None,
+    project_id: str | None = None,
 ) -> dict:
     """Insert a new task and return it as a dict."""
     tags_json = json.dumps(tags or [])
     await db.execute(
         """
-        INSERT INTO tasks (id, title, md_path, status, priority, tags)
-        VALUES (?, ?, ?, ?, ?, ?)
+        INSERT INTO tasks (id, title, md_path, status, priority, tags, project_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
         """,
-        (id, title, md_path, status, priority, tags_json),
+        (id, title, md_path, status, priority, tags_json, project_id),
     )
     await db.commit()
     return await get_by_id(db, id)  # type: ignore[return-value]
@@ -50,7 +51,7 @@ async def get_all(db: aiosqlite.Connection, *, status: str | None = None) -> lis
     return [_row_to_dict(row) for row in rows]
 
 
-UPDATABLE_COLUMNS = {"status", "priority"}
+UPDATABLE_COLUMNS = {"status", "priority", "project_id"}
 
 
 async def update(db: aiosqlite.Connection, id: str, **fields: str) -> dict | None:

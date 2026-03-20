@@ -1,6 +1,8 @@
 """Session business logic."""
 
+import asyncio
 import logging
+import os
 from datetime import UTC, datetime
 from uuid import uuid4
 
@@ -17,7 +19,12 @@ from app.exceptions import (
 )
 from app.sessions import repository as session_repository
 from app.sessions import tmux_gateway
-from app.sessions.schemas import SessionResponse, SessionStatus
+from app.sessions.schemas import (
+    CreateTaskSessionRequest,
+    SessionResponse,
+    SessionStatus,
+    UpdateMetaRequest,
+)
 from app.tasks.schemas import TaskStatus, TaskUpdate
 from app.tasks.service import TaskService
 
@@ -116,6 +123,8 @@ async def resume(db: aiosqlite.Connection, session_id: str) -> SessionResponse:
 
     # 3. Get task and validate
     task_id = source_session["task_id"]
+    if task_id is None:
+        raise SessionNotResumable(session_id)
     task = await _task_service.get_task(db, task_id)
 
     if task.status not in (TaskStatus.todo, TaskStatus.in_progress):
@@ -249,3 +258,126 @@ async def _repair_lost_session(db: aiosqlite.Connection, session: dict) -> None:
         session["tmux_name"],
         session["id"],
     )
+
+
+async def get_active_task_creation_session(
+    db: aiosqlite.Connection,
+) -> SessionResponse | None:
+    """Get an active task creation session if one exists."""
+    session = await session_repository.get_active_task_creation_session(db)
+    if session is None:
+        return None
+    alive = await tmux_gateway.has_session(session["tmux_name"])
+    if not alive:
+        await _repair_lost_session(db, session)
+        return None
+    return SessionResponse(**session, tmux_alive=True)
+
+
+async def create_task_session(
+    db: aiosqlite.Connection, request: CreateTaskSessionRequest
+) -> SessionResponse:
+    """Create a task creation session (task_id=NULL).
+
+    Starts a Claude Code session with /project:task-creator skill.
+    """
+    # 1. Check tmux availability
+    if not await tmux_gateway.is_available():
+        raise TmuxCommandFailed("tmux is not available")
+
+    # 2. Generate IDs
+    claude_session_id = str(uuid4())
+    session_id = str(uuid4())
+
+    # 3. Determine tmux_name
+    max_num = await session_repository.max_task_creation_number(db)
+    tmux_name = f"task-create-{max_num + 1}"
+
+    # 4. Insert session with task_id=NULL
+    await session_repository.insert(
+        db,
+        session_id,
+        None,  # task_id = NULL
+        tmux_name,
+        "running",
+        claude_session_id=claude_session_id,
+    )
+
+    # 5. Build environment variables
+    api_port = os.environ.get("TSUGITE_API_PORT", "8000")
+    env = {
+        "SESSION_ID": session_id,
+        "TASK_PRIORITY": request.priority,
+        "TASK_PROJECT": request.project_id or "",
+        "TSUGITE_API_PORT": api_port,
+    }
+
+    # 6. Start tmux session
+    try:
+        await tmux_gateway.new_session(
+            tmux_name,
+            env=env,
+            working_dir=TASKBASE_DIR,
+            claude_session_id=claude_session_id,
+        )
+    except Exception:
+        await session_repository.update_status(db, session_id, "finished")
+        raise
+
+    # 7. Schedule prompt delivery as a background task
+    asyncio.create_task(
+        _deliver_task_creator_prompt(tmux_name, request.initial_prompt or "")
+    )
+
+    # 8. Return session response immediately (don't block on wait_for_ready)
+    session = await session_repository.get_by_id(db, session_id)
+    return SessionResponse(**session, tmux_alive=True)  # type: ignore[arg-type]
+
+
+async def _deliver_task_creator_prompt(tmux_name: str, initial_prompt: str) -> None:
+    """Background task: wait for Claude Code readiness, then send prompt."""
+    try:
+        await tmux_gateway.wait_for_ready(tmux_name)
+
+        # Build prompt: instruct Claude to read the skill file + user's request
+        parts = [
+            "まず .claude/skills/task-creator.md を Read ツールで読み込み、"
+            "その指示に従ってタスクを作成してください。",
+        ]
+        if initial_prompt:
+            parts.append(f"\n## ユーザーからの指示\n\n{initial_prompt}")
+
+        await tmux_gateway.send_text_via_buffer(tmux_name, "\n".join(parts))
+    except Exception:
+        logger.warning(
+            "Failed to deliver prompt to task creation session: %s", tmux_name
+        )
+
+
+async def update_meta(
+    db: aiosqlite.Connection, session_id: str, request: UpdateMetaRequest
+) -> dict:
+    """Update session metadata (priority/project) via tmux environment variables."""
+    session = await session_repository.get_by_id(db, session_id)
+    if session is None:
+        raise SessionNotFound(session_id)
+
+    tmux_name = session["tmux_name"]
+    messages = []
+
+    if request.priority is not None:
+        await tmux_gateway.set_environment(tmux_name, "TASK_PRIORITY", request.priority)
+        messages.append(f"優先度が {request.priority} に変更されました")
+
+    if request.project_id is not None:
+        await tmux_gateway.set_environment(
+            tmux_name, "TASK_PROJECT", request.project_id
+        )
+        messages.append(f"プロジェクトが {request.project_id} に変更されました")
+
+    # Send notification message to Claude Code session
+    if messages:
+        msg = "。".join(messages) + "。"
+        await tmux_gateway.send_text_via_buffer(tmux_name, msg)
+
+    return {"updated": True}

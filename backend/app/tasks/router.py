@@ -16,7 +16,7 @@ from app.tasks.service import TaskService
 router = APIRouter(prefix="/tasks", tags=["tasks"])
 
 
-@router.post("/", status_code=201, response_model=TaskDetail)
+@router.post("", status_code=201, response_model=TaskDetail)
 async def create_task(
     body: TaskCreate,
     db: aiosqlite.Connection = Depends(get_db),
@@ -25,7 +25,7 @@ async def create_task(
     return await service.create_task(db, body)
 
 
-@router.get("/", response_model=list[TaskSummary])
+@router.get("", response_model=list[TaskSummary])
 async def list_tasks(
     status: TaskStatus | None = None,
     db: aiosqlite.Connection = Depends(get_db),

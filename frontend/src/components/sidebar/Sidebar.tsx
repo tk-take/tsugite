@@ -17,6 +17,7 @@ interface SidebarProps {
 function classifyTasks(tasks: TaskSummary[], sessions: SessionResponse[]) {
   const latestSessionByTask = new Map<string, SessionResponse>();
   for (const session of sessions) {
+    if (!session.task_id) continue;
     const existing = latestSessionByTask.get(session.task_id);
     if (!existing || session.started_at > existing.started_at) {
       latestSessionByTask.set(session.task_id, session);

@@ -96,6 +96,17 @@ async def new_session_with_resume(
     await _run_tmux(*args)
 
 
+async def set_environment(name: str, key: str, value: str) -> None:
+    """Set an environment variable in a tmux session.
+
+    Args:
+        name: Target session name.
+        key: Environment variable name.
+        value: Environment variable value.
+    """
+    await _run_tmux("set-environment", "-t", name, key, value)
+
+
 async def send_keys(name: str, keys: str) -> None:
     """Send keys to a tmux session.
 

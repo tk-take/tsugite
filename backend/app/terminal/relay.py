@@ -95,53 +95,129 @@ class TerminalRelay:
         return await tmux_gateway.capture_pane(self.tmux_name)
 
     async def _read_pipe(self) -> None:
-        """Read from the FIFO and broadcast to all connected clients."""
+        """Read from the FIFO and broadcast to all connected clients.
+
+        Retries on EOF to handle the case where the pipe-pane writer (cat)
+        hasn't connected yet or temporarily disconnects (e.g. during React
+        strict mode double-mount).
+        """
         assert self._pipe_path is not None
         loop = asyncio.get_event_loop()
-        fd = os.open(self._pipe_path, os.O_RDONLY | os.O_NONBLOCK)
-        transport = None
-        try:
-            reader = asyncio.StreamReader()
-            transport, _ = await loop.connect_read_pipe(
-                lambda: asyncio.StreamReaderProtocol(reader),
-                os.fdopen(fd, "rb", 0),
+
+        retry_count = 0
+        while self._pipe_path.exists():
+            print(
+                f"[_read_pipe {self.tmux_name}] opening FIFO "
+                f"(retry={retry_count}, clients={len(self._clients)})",
+                flush=True,
             )
-            while True:
-                data = await reader.read(4096)
-                if not data:
-                    break  # EOF — tmux session may have ended
-                for ws in list(self._clients):
-                    try:
-                        await ws.send_bytes(data)
-                    except Exception:
-                        self._clients.discard(ws)
-        finally:
-            if transport is not None:
-                transport.close()
+            fd = os.open(self._pipe_path, os.O_RDONLY | os.O_NONBLOCK)
+            transport = None
+            try:
+                reader = asyncio.StreamReader()
+                transport, _ = await loop.connect_read_pipe(
+                    lambda: asyncio.StreamReaderProtocol(reader),
+                    os.fdopen(fd, "rb", 0),
+                )
+                print(
+                    f"[_read_pipe {self.tmux_name}] connected, waiting for data...",
+                    flush=True,
+                )
+                while True:
+                    data = await reader.read(4096)
+                    if not data:
+                        print(
+                            f"[_read_pipe {self.tmux_name}] got EOF "
+                            f"(clients={len(self._clients)})",
+                            flush=True,
+                        )
+                        break  # EOF — writer disconnected, will retry
+                    print(
+                        f"[_read_pipe {self.tmux_name}] read {len(data)} bytes, "
+                        f"broadcasting to {len(self._clients)} clients",
+                        flush=True,
+                    )
+                    for ws in list(self._clients):
+                        try:
+                            await ws.send_bytes(data)
+                        except Exception:
+                            self._clients.discard(ws)
+            finally:
+                if transport is not None:
+                    transport.close()
+
+            retry_count += 1
+            # Brief wait before reopening to avoid busy loop
+            await asyncio.sleep(0.1)
+
+        print(
+            f"[_read_pipe {self.tmux_name}] FIFO gone, exiting reader",
+            flush=True,
+        )
 
 
 class TerminalRelayManager:
     """Manages TerminalRelay instances by tmux_name."""
 
+    REMOVE_GRACE_PERIOD = 2.0  # seconds to wait before actually removing a relay
+
     def __init__(self) -> None:
         self._relays: dict[str, TerminalRelay] = {}
+        self._pending_removals: dict[str, asyncio.Task[None]] = {}
+        self._creating: dict[str, asyncio.Event] = {}
 
     async def get_or_create(self, tmux_name: str) -> TerminalRelay:
         """Return existing relay or create and start a new one."""
-        if tmux_name not in self._relays:
+        # Cancel pending removal if a new client connects
+        pending = self._pending_removals.pop(tmux_name, None)
+        if pending and not pending.done():
+            pending.cancel()
+
+        if tmux_name in self._relays:
+            return self._relays[tmux_name]
+
+        # Another coroutine is already creating this relay — wait for it
+        if tmux_name in self._creating:
+            await self._creating[tmux_name].wait()
+            return self._relays[tmux_name]
+
+        # Mark as creating to prevent concurrent creation
+        event = asyncio.Event()
+        self._creating[tmux_name] = event
+        try:
             relay = TerminalRelay(tmux_name)
             await relay.start()
             self._relays[tmux_name] = relay
-        return self._relays[tmux_name]
+        finally:
+            del self._creating[tmux_name]
+            event.set()
+
+        return relay
 
     async def remove(self, tmux_name: str) -> None:
-        """Stop and remove a relay."""
+        """Schedule relay removal after a grace period.
+
+        This handles React strict mode double-mount: the first mount connects
+        then immediately disconnects, and the second mount reconnects.
+        The grace period keeps pipe-pane alive across the reconnect.
+        """
+        self._pending_removals[tmux_name] = asyncio.create_task(
+            self._deferred_remove(tmux_name)
+        )
+
+    async def _deferred_remove(self, tmux_name: str) -> None:
+        """Actually remove a relay after the grace period."""
+        await asyncio.sleep(self.REMOVE_GRACE_PERIOD)
+        self._pending_removals.pop(tmux_name, None)
         relay = self._relays.pop(tmux_name, None)
         if relay:
             await relay.stop()
 
     async def cleanup_all(self) -> None:
         """Stop all relays (called on app shutdown)."""
+        for task in self._pending_removals.values():
+            task.cancel()
+        self._pending_removals.clear()
         for relay in self._relays.values():
             await relay.stop()
         self._relays.clear()
