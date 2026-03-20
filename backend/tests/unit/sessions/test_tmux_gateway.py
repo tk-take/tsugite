@@ -170,6 +170,86 @@ class TestNewSession:
             await tmux_gateway.new_session("task-001-1")
 
 
+class TestNewSessionWithResume:
+    @pytest.mark.asyncio
+    async def test_creates_session_with_resume(self, mock_subprocess):
+        mock_subprocess.return_value = _make_mock_process(returncode=0)
+
+        await tmux_gateway.new_session_with_resume(
+            "task-001-2",
+            claude_session_id="claude-uuid-123",
+        )
+
+        mock_subprocess.assert_called_once_with(
+            "tmux",
+            "new-session",
+            "-d",
+            "-s",
+            "task-001-2",
+            "claude --resume claude-uuid-123 --model sonnet; "
+            "tmux kill-session -t task-001-2",
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+
+    @pytest.mark.asyncio
+    async def test_creates_session_with_resume_env_and_working_dir(
+        self, mock_subprocess
+    ):
+        mock_subprocess.return_value = _make_mock_process(returncode=0)
+
+        await tmux_gateway.new_session_with_resume(
+            "task-001-2",
+            claude_session_id="claude-uuid-123",
+            env={"TASK_ID": "task-001", "SESSION_ID": "sess-002"},
+            working_dir=Path("/tmp/taskbase"),
+        )
+
+        mock_subprocess.assert_called_once_with(
+            "tmux",
+            "new-session",
+            "-d",
+            "-s",
+            "task-001-2",
+            "-c",
+            "/tmp/taskbase",
+            "-e",
+            "TASK_ID=task-001",
+            "-e",
+            "SESSION_ID=sess-002",
+            "claude --resume claude-uuid-123 --model sonnet; "
+            "tmux kill-session -t task-001-2",
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+
+    @pytest.mark.asyncio
+    async def test_quotes_special_chars_in_session_id(self, mock_subprocess):
+        """Session ID with special chars should be properly quoted."""
+        mock_subprocess.return_value = _make_mock_process(returncode=0)
+
+        await tmux_gateway.new_session_with_resume(
+            "task-001-2",
+            claude_session_id="id; rm -rf /",
+        )
+
+        call_args = mock_subprocess.call_args
+        shell_cmd = call_args[0][-1]
+        # shlex.quote should prevent injection
+        assert "rm -rf" not in shell_cmd or "'" in shell_cmd
+
+    @pytest.mark.asyncio
+    async def test_raises_on_failure(self, mock_subprocess):
+        mock_subprocess.return_value = _make_mock_process(
+            returncode=1, stderr=b"duplicate session"
+        )
+
+        with pytest.raises(TmuxCommandFailed):
+            await tmux_gateway.new_session_with_resume(
+                "task-001-2", claude_session_id="claude-uuid-123"
+            )
+
+
 class TestSendKeys:
     @pytest.mark.asyncio
     async def test_sends_keys(self, mock_subprocess):

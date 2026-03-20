@@ -11,6 +11,7 @@ from app.exceptions import (
     ActiveSessionExists,
     MdFileNotFound,
     SessionNotFound,
+    SessionNotResumable,
     TaskNotDispatchable,
     TmuxCommandFailed,
 )
@@ -28,8 +29,8 @@ _task_service = TaskService()
 async def dispatch(db: aiosqlite.Connection, task_id: str) -> SessionResponse:
     """Dispatch a new session for the given task.
 
-    Creates a tmux session, starts Claude Code, and sends the task MD content
-    as the initial prompt.
+    Creates a tmux session, starts Claude Code with a pre-generated session ID
+    (via --session-id flag), and sends the task MD content as the initial prompt.
     """
     # 1. Get task (raises TaskNotFound if missing)
     task = await _task_service.get_task(db, task_id)
@@ -60,15 +61,24 @@ async def dispatch(db: aiosqlite.Connection, task_id: str) -> SessionResponse:
     # 8. Generate session ID
     session_id = str(uuid4())
 
-    # 9. Insert session record
-    await session_repository.insert(db, session_id, task_id, tmux_name, "running")
+    # 9. Generate Claude session ID and insert session record
+    claude_session_id = str(uuid4())
+    await session_repository.insert(
+        db,
+        session_id,
+        task_id,
+        tmux_name,
+        "running",
+        claude_session_id=claude_session_id,
+    )
 
-    # 10. Start tmux session
+    # 10. Start tmux session with --session-id flag
     try:
         await tmux_gateway.new_session(
             tmux_name,
             env={"TASK_ID": task_id, "SESSION_ID": session_id},
             working_dir=TASKBASE_DIR,
+            claude_session_id=claude_session_id,
         )
     except Exception:
         # 11. Compensate on tmux failure
@@ -88,6 +98,60 @@ async def dispatch(db: aiosqlite.Connection, task_id: str) -> SessionResponse:
         )
 
     # 15. Return session response
+    session = await session_repository.get_by_id(db, session_id)
+    return SessionResponse(**session, tmux_alive=True)  # type: ignore[arg-type]
+
+
+async def resume(db: aiosqlite.Connection, session_id: str) -> SessionResponse:
+    """Resume a Claude Code session by reactivating the existing session record."""
+    # 1. Get source session
+    source_session = await session_repository.get_by_id(db, session_id)
+    if source_session is None:
+        raise SessionNotFound(session_id)
+
+    # 2. Check claude_session_id exists
+    claude_session_id = source_session.get("claude_session_id")
+    if claude_session_id is None:
+        raise SessionNotResumable(session_id)
+
+    # 3. Get task and validate
+    task_id = source_session["task_id"]
+    task = await _task_service.get_task(db, task_id)
+
+    if task.status not in (TaskStatus.todo, TaskStatus.in_progress):
+        raise TaskNotDispatchable(task_id, task.status.value)
+
+    # 4. Check no active session
+    active_session = await session_repository.get_active_by_task(db, task_id)
+    if active_session is not None:
+        raise ActiveSessionExists(task_id, active_session["tmux_name"])
+
+    # 5. Check tmux availability
+    if not await tmux_gateway.is_available():
+        raise TmuxCommandFailed("tmux is not available")
+
+    # 6. Reactivate the existing session record
+    tmux_name = source_session["tmux_name"]
+    await session_repository.reactivate(db, session_id)
+
+    # 7. Start tmux with claude --resume
+    try:
+        await tmux_gateway.new_session_with_resume(
+            tmux_name,
+            claude_session_id=claude_session_id,
+            env={"TASK_ID": task_id, "SESSION_ID": session_id},
+            working_dir=TASKBASE_DIR,
+        )
+    except Exception:
+        await session_repository.update_status(db, session_id, "finished")
+        raise
+
+    # 8. Update task status if needed
+    if task.status == TaskStatus.todo:
+        await _task_service.update_task(
+            db, task_id, TaskUpdate(status=TaskStatus.in_progress)
+        )
+
     session = await session_repository.get_by_id(db, session_id)
     return SessionResponse(**session, tmux_alive=True)  # type: ignore[arg-type]
 

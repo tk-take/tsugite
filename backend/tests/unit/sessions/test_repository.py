@@ -178,6 +178,63 @@ async def test_count_by_task(tmp_path):
         assert await repository.count_by_task(db, "task-002") == 0
 
 
+async def test_insert_with_claude_session_id(tmp_path):
+    db_path = tmp_path / "test.sqlite"
+    await init_db(db_path=db_path)
+
+    async with aiosqlite.connect(db_path) as db:
+        db.row_factory = aiosqlite.Row
+        await _insert_task(db)
+
+        row = await repository.insert(
+            db,
+            "sess-001",
+            "task-001",
+            "task-001-1",
+            "running",
+            claude_session_id="claude-uuid-123",
+        )
+        assert row["claude_session_id"] == "claude-uuid-123"
+
+
+async def test_update_claude_session_id(tmp_path):
+    db_path = tmp_path / "test.sqlite"
+    await init_db(db_path=db_path)
+
+    async with aiosqlite.connect(db_path) as db:
+        db.row_factory = aiosqlite.Row
+        await _insert_task(db)
+
+        await repository.insert(db, "sess-001", "task-001", "task-001-1", "running")
+
+        # Initially NULL
+        row = await repository.get_by_id(db, "sess-001")
+        assert row["claude_session_id"] is None
+
+        # Update
+        updated = await repository.update_claude_session_id(
+            db, "sess-001", "claude-uuid-456"
+        )
+        assert updated is not None
+        assert updated["claude_session_id"] == "claude-uuid-456"
+
+        # Verify via get_by_id
+        row = await repository.get_by_id(db, "sess-001")
+        assert row["claude_session_id"] == "claude-uuid-456"
+
+
+async def test_update_claude_session_id_not_found(tmp_path):
+    db_path = tmp_path / "test.sqlite"
+    await init_db(db_path=db_path)
+
+    async with aiosqlite.connect(db_path) as db:
+        db.row_factory = aiosqlite.Row
+        result = await repository.update_claude_session_id(
+            db, "nonexistent", "claude-uuid"
+        )
+        assert result is None
+
+
 async def test_update_status(tmp_path):
     db_path = tmp_path / "test.sqlite"
     await init_db(db_path=db_path)

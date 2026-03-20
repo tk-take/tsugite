@@ -53,6 +53,7 @@ async def new_session(
     name: str,
     env: dict[str, str] | None = None,
     working_dir: Path | None = None,
+    claude_session_id: str | None = None,
 ) -> None:
     """Create a new detached tmux session.
 
@@ -60,6 +61,7 @@ async def new_session(
         name: Session name.
         env: Environment variables to set via -e flags.
         working_dir: Working directory for the session.
+        claude_session_id: If provided, pass --session-id to Claude Code.
     """
     args = ["new-session", "-d", "-s", name]
     if working_dir is not None:
@@ -67,7 +69,30 @@ async def new_session(
     if env:
         for key, value in env.items():
             args.extend(["-e", f"{key}={value}"])
-    args.append(f"claude --model sonnet; tmux kill-session -t {shlex.quote(name)}")
+    claude_cmd = "claude --model sonnet"
+    if claude_session_id:
+        claude_cmd += f" --session-id {shlex.quote(claude_session_id)}"
+    args.append(f"{claude_cmd}; tmux kill-session -t {shlex.quote(name)}")
+    await _run_tmux(*args)
+
+
+async def new_session_with_resume(
+    name: str,
+    claude_session_id: str,
+    env: dict[str, str] | None = None,
+    working_dir: Path | None = None,
+) -> None:
+    """Create a new detached tmux session that resumes a Claude Code session."""
+    args = ["new-session", "-d", "-s", name]
+    if working_dir is not None:
+        args.extend(["-c", str(working_dir)])
+    if env:
+        for key, value in env.items():
+            args.extend(["-e", f"{key}={value}"])
+    args.append(
+        f"claude --resume {shlex.quote(claude_session_id)} --model sonnet; "
+        f"tmux kill-session -t {shlex.quote(name)}"
+    )
     await _run_tmux(*args)
 
 

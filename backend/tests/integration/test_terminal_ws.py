@@ -53,7 +53,7 @@ async def _create_task_and_session(
     with patch("app.sessions.service.tmux_gateway") as mock_gw:
         mock_gw.is_available = AsyncMock(return_value=True)
         mock_gw.new_session = AsyncMock()
-        mock_gw.send_keys = AsyncMock()
+        mock_gw.wait_for_ready = AsyncMock()
         mock_gw.send_text_via_buffer = AsyncMock()
 
         resp = await client.post(f"/tasks/{task['id']}/dispatch")

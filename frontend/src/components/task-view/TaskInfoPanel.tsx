@@ -41,6 +41,7 @@ export function TaskInfoPanel({ taskId, onMdLinkClick }: TaskInfoPanelProps) {
   const { mutate } = useSWRConfig();
   const [activeTab, setActiveTab] = useState<InfoTab>("content");
   const [dispatching, setDispatching] = useState(false);
+  const [resuming, setResuming] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   const showError = useCallback((msg: string) => {
@@ -64,9 +65,40 @@ export function TaskInfoPanel({ taskId, onMdLinkClick }: TaskInfoPanelProps) {
     | SessionResponse
     | undefined;
 
-  const hasActiveSession =
-    latestSession?.status === "running" ||
-    latestSession?.status === "suspended";
+  const hasActiveSession = sessions?.some(
+    (s) =>
+      s.status === "running" ||
+      s.status === "suspended" ||
+      s.status === "stopped",
+  );
+
+  const resumableSession = !hasActiveSession
+    ? sessions
+        ?.slice()
+        .sort((a, b) => (a.started_at > b.started_at ? -1 : 1))
+        .find(
+          (s) =>
+            s.claude_session_id !== null &&
+            (s.status === "stopped" || s.status === "finished"),
+        )
+    : undefined;
+
+  async function handleResume() {
+    if (!resumableSession) return;
+    setResuming(true);
+    try {
+      await api.post(`/sessions/${resumableSession.id}/resume`);
+      mutate(
+        (key: unknown) =>
+          typeof key === "string" &&
+          (key.startsWith("/tasks") || key.startsWith("/sessions")),
+      );
+    } catch {
+      showError("セッションの再開に失敗しました");
+    } finally {
+      setResuming(false);
+    }
+  }
 
   async function handleDispatch() {
     setDispatching(true);
@@ -112,17 +144,27 @@ export function TaskInfoPanel({ taskId, onMdLinkClick }: TaskInfoPanelProps) {
         <WaitingPrompt session={latestSession} />
       )}
 
-      {/* Dispatch button */}
+      {/* Dispatch / Resume buttons */}
       {!hasActiveSession && (
-        <div className="px-4 py-2 border-b border-border">
+        <div className="px-4 py-2 border-b border-border flex gap-2">
           <button
             type="button"
             onClick={handleDispatch}
-            disabled={dispatching}
-            className="w-full py-2 rounded bg-accent text-white text-sm font-medium hover:opacity-90 transition-opacity disabled:opacity-50"
+            disabled={dispatching || resuming}
+            className="flex-1 py-2 rounded bg-accent text-white text-sm font-medium hover:opacity-90 transition-opacity disabled:opacity-50"
           >
             {dispatching ? "起動中..." : "セッションを起動"}
           </button>
+          {resumableSession && (
+            <button
+              type="button"
+              onClick={handleResume}
+              disabled={resuming || dispatching}
+              className="flex-1 py-2 rounded border border-accent text-accent text-sm font-medium hover:bg-accent hover:text-white transition-colors disabled:opacity-50"
+            >
+              {resuming ? "再開中..." : "前回から再開"}
+            </button>
+          )}
         </div>
       )}
 

@@ -8,6 +8,7 @@ from app.exceptions import (
     ActiveSessionExists,
     MdFileNotFound,
     SessionNotFound,
+    SessionNotResumable,
     TaskNotDispatchable,
     TaskNotFound,
     TmuxCommandFailed,
@@ -45,6 +46,7 @@ def _make_session_row(
     status: str = "running",
     started_at: str = "2026-03-15T10:00:00",
     ended_at: str | None = None,
+    claude_session_id: str | None = None,
 ) -> dict:
     return {
         "id": session_id,
@@ -53,6 +55,7 @@ def _make_session_row(
         "status": status,
         "started_at": started_at,
         "ended_at": ended_at,
+        "claude_session_id": claude_session_id,
     }
 
 
@@ -83,7 +86,11 @@ class TestDispatch:
     """Tests for service.dispatch."""
 
     async def test_dispatch_normal_todo(
-        self, mock_db, mock_task_service, mock_tmux, mock_repo
+        self,
+        mock_db,
+        mock_task_service,
+        mock_tmux,
+        mock_repo,
     ):
         """Normal dispatch flow: todo task -> creates session,
         starts tmux, updates to in_progress."""
@@ -107,17 +114,15 @@ class TestDispatch:
         assert result.tmux_alive is True
         assert result.tmux_name == "task-001-3"
 
-        # Verify tmux session created with correct name and working_dir
+        # Verify tmux session created with --session-id
         mock_tmux.new_session.assert_called_once()
         call_args = mock_tmux.new_session.call_args
-        assert call_args[0][0] == "task-001-3"  # tmux_name = task_id-3
-        assert call_args[1]["working_dir"] is not None  # TASKBASE_DIR passed
+        assert call_args[0][0] == "task-001-3"
+        assert call_args[1]["working_dir"] is not None
+        assert call_args[1]["claude_session_id"] is not None
 
-        # Verify wait_for_ready called with correct tmux name
+        # Verify wait_for_ready called
         mock_tmux.wait_for_ready.assert_called_once_with("task-001-3")
-
-        # Claude is launched via wrap command in new_session, not send_keys
-        mock_tmux.send_keys.assert_not_called()
 
         # Verify MD content sent
         mock_tmux.send_text_via_buffer.assert_called_once_with(
@@ -132,8 +137,16 @@ class TestDispatch:
         assert isinstance(update_arg, TaskUpdate)
         assert update_arg.status == TaskStatus.in_progress
 
+        # Verify claude_session_id is stored in insert call
+        insert_call = mock_repo.insert.call_args
+        assert insert_call[1]["claude_session_id"] is not None
+
     async def test_dispatch_in_progress_no_status_change(
-        self, mock_db, mock_task_service, mock_tmux, mock_repo
+        self,
+        mock_db,
+        mock_task_service,
+        mock_tmux,
+        mock_repo,
     ):
         """Dispatching an in_progress task should NOT update task status."""
         task = _make_task(status=TaskStatus.in_progress)
@@ -203,7 +216,11 @@ class TestDispatch:
             await service.dispatch(mock_db, "task-001")
 
     async def test_dispatch_tmux_start_failure_compensates(
-        self, mock_db, mock_task_service, mock_tmux, mock_repo
+        self,
+        mock_db,
+        mock_task_service,
+        mock_tmux,
+        mock_repo,
     ):
         """When tmux new_session fails, session should be
         marked as finished (compensation)."""
@@ -224,7 +241,7 @@ class TestDispatch:
         # Verify compensation: session marked as finished
         mock_repo.update_status.assert_called_once()
         call_args = mock_repo.update_status.call_args
-        assert call_args[0][2] == "finished"  # status = finished
+        assert call_args[0][2] == "finished"
 
 
 class TestCheckTmuxAlive:
@@ -431,3 +448,140 @@ class TestFinishSession:
 
         with pytest.raises(SessionNotFound):
             await service.finish_session(mock_db, "nonexistent")
+
+
+class TestResume:
+    """Tests for service.resume."""
+
+    async def test_resume_normal(
+        self, mock_db, mock_task_service, mock_tmux, mock_repo
+    ):
+        """Normal resume: reactivates existing session with --resume flag."""
+        source = _make_session_row(
+            session_id="sess-001",
+            status="finished",
+            claude_session_id="claude-uuid-123",
+        )
+        reactivated = _make_session_row(
+            session_id="sess-001",
+            status="running",
+            claude_session_id="claude-uuid-123",
+        )
+        task = _make_task(status=TaskStatus.in_progress)
+
+        mock_repo.get_by_id = AsyncMock(side_effect=[source, reactivated])
+        mock_task_service.get_task = AsyncMock(return_value=task)
+        mock_repo.get_active_by_task = AsyncMock(return_value=None)
+        mock_tmux.is_available = AsyncMock(return_value=True)
+        mock_repo.reactivate = AsyncMock(return_value=reactivated)
+        mock_tmux.new_session_with_resume = AsyncMock()
+
+        result = await service.resume(mock_db, "sess-001")
+
+        assert result.tmux_alive is True
+        assert result.id == "sess-001"  # Same session ID reused
+        assert result.claude_session_id == "claude-uuid-123"
+        mock_repo.reactivate.assert_called_once_with(mock_db, "sess-001")
+        mock_tmux.new_session_with_resume.assert_called_once()
+        call_args = mock_tmux.new_session_with_resume.call_args
+        assert call_args[1]["claude_session_id"] == "claude-uuid-123"
+
+    async def test_resume_todo_task_updates_status(
+        self, mock_db, mock_task_service, mock_tmux, mock_repo
+    ):
+        """Resume with todo task should update status to in_progress."""
+        source = _make_session_row(
+            status="finished", claude_session_id="claude-uuid-123"
+        )
+        reactivated = _make_session_row(
+            status="running", claude_session_id="claude-uuid-123"
+        )
+        task = _make_task(status=TaskStatus.todo)
+
+        mock_repo.get_by_id = AsyncMock(side_effect=[source, reactivated])
+        mock_task_service.get_task = AsyncMock(return_value=task)
+        mock_task_service.update_task = AsyncMock()
+        mock_repo.get_active_by_task = AsyncMock(return_value=None)
+        mock_tmux.is_available = AsyncMock(return_value=True)
+        mock_repo.reactivate = AsyncMock(return_value=reactivated)
+        mock_tmux.new_session_with_resume = AsyncMock()
+
+        await service.resume(mock_db, "sess-001")
+
+        mock_task_service.update_task.assert_called_once()
+
+    async def test_resume_session_not_found(
+        self, mock_db, mock_task_service, mock_tmux, mock_repo
+    ):
+        """Resume nonexistent session -> SessionNotFound."""
+        mock_repo.get_by_id = AsyncMock(return_value=None)
+
+        with pytest.raises(SessionNotFound):
+            await service.resume(mock_db, "nonexistent")
+
+    async def test_resume_no_claude_session_id(
+        self, mock_db, mock_task_service, mock_tmux, mock_repo
+    ):
+        """Resume session without claude_session_id -> SessionNotResumable."""
+        source = _make_session_row(status="finished", claude_session_id=None)
+        mock_repo.get_by_id = AsyncMock(return_value=source)
+
+        with pytest.raises(SessionNotResumable):
+            await service.resume(mock_db, "sess-001")
+
+    async def test_resume_task_done(
+        self, mock_db, mock_task_service, mock_tmux, mock_repo
+    ):
+        """Resume when task is done -> TaskNotDispatchable."""
+        source = _make_session_row(
+            status="finished", claude_session_id="claude-uuid-123"
+        )
+        task = _make_task(status=TaskStatus.done)
+        mock_repo.get_by_id = AsyncMock(return_value=source)
+        mock_task_service.get_task = AsyncMock(return_value=task)
+
+        with pytest.raises(TaskNotDispatchable):
+            await service.resume(mock_db, "sess-001")
+
+    async def test_resume_active_session_exists(
+        self, mock_db, mock_task_service, mock_tmux, mock_repo
+    ):
+        """Resume when active session exists -> ActiveSessionExists."""
+        source = _make_session_row(
+            status="finished", claude_session_id="claude-uuid-123"
+        )
+        task = _make_task(status=TaskStatus.in_progress)
+        active = _make_session_row(
+            session_id="sess-active", tmux_name="task-001-2", status="running"
+        )
+        mock_repo.get_by_id = AsyncMock(return_value=source)
+        mock_task_service.get_task = AsyncMock(return_value=task)
+        mock_repo.get_active_by_task = AsyncMock(return_value=active)
+
+        with pytest.raises(ActiveSessionExists):
+            await service.resume(mock_db, "sess-001")
+
+    async def test_resume_tmux_failure_compensates(
+        self, mock_db, mock_task_service, mock_tmux, mock_repo
+    ):
+        """When tmux fails during resume, session should be marked finished."""
+        source = _make_session_row(
+            status="finished", claude_session_id="claude-uuid-123"
+        )
+        task = _make_task(status=TaskStatus.in_progress)
+        mock_repo.get_by_id = AsyncMock(return_value=source)
+        mock_task_service.get_task = AsyncMock(return_value=task)
+        mock_repo.get_active_by_task = AsyncMock(return_value=None)
+        mock_tmux.is_available = AsyncMock(return_value=True)
+        mock_repo.reactivate = AsyncMock()
+        mock_tmux.new_session_with_resume = AsyncMock(
+            side_effect=TmuxCommandFailed("tmux failed")
+        )
+        mock_repo.update_status = AsyncMock()
+
+        with pytest.raises(TmuxCommandFailed):
+            await service.resume(mock_db, "sess-001")
+
+        mock_repo.update_status.assert_called_once()
+        call_args = mock_repo.update_status.call_args
+        assert call_args[0][2] == "finished"

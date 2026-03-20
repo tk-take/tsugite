@@ -52,6 +52,19 @@ async def _create_task(client: AsyncClient, title: str = "Test Task") -> dict:
     return resp.json()
 
 
+async def _dispatch_task(client: AsyncClient, task_id: str) -> dict:
+    """Helper to dispatch a task with tmux mocked out."""
+    with patch("app.sessions.service.tmux_gateway") as mock_gw:
+        mock_gw.is_available = AsyncMock(return_value=True)
+        mock_gw.new_session = AsyncMock()
+        mock_gw.wait_for_ready = AsyncMock()
+        mock_gw.send_text_via_buffer = AsyncMock()
+
+        resp = await client.post(f"/tasks/{task_id}/dispatch")
+        assert resp.status_code == 201
+        return resp.json()
+
+
 # --- POST /tasks/{task_id}/dispatch ---
 
 
@@ -59,16 +72,8 @@ async def test_dispatch_creates_session(session_client):
     """POST /tasks/{task_id}/dispatch -> 201 + session info."""
     task = await _create_task(session_client)
 
-    with patch("app.sessions.service.tmux_gateway") as mock_gw:
-        mock_gw.is_available = AsyncMock(return_value=True)
-        mock_gw.new_session = AsyncMock()
-        mock_gw.send_keys = AsyncMock()
-        mock_gw.send_text_via_buffer = AsyncMock()
+    data = await _dispatch_task(session_client, task["id"])
 
-        resp = await session_client.post(f"/tasks/{task['id']}/dispatch")
-
-    assert resp.status_code == 201
-    data = resp.json()
     assert data["task_id"] == task["id"]
     assert data["status"] == "running"
     assert data["tmux_name"] == f"{task['id']}-1"
@@ -111,21 +116,17 @@ async def test_dispatch_active_session_exists(session_client):
     """POST dispatch when active session already exists -> 409."""
     task = await _create_task(session_client)
 
+    # First dispatch succeeds
+    await _dispatch_task(session_client, task["id"])
+
+    # Second dispatch should fail
     with patch("app.sessions.service.tmux_gateway") as mock_gw:
         mock_gw.is_available = AsyncMock(return_value=True)
-        mock_gw.new_session = AsyncMock()
-        mock_gw.send_keys = AsyncMock()
-        mock_gw.send_text_via_buffer = AsyncMock()
 
-        # First dispatch succeeds
-        resp1 = await session_client.post(f"/tasks/{task['id']}/dispatch")
-        assert resp1.status_code == 201
+        resp = await session_client.post(f"/tasks/{task['id']}/dispatch")
 
-        # Second dispatch should fail
-        resp2 = await session_client.post(f"/tasks/{task['id']}/dispatch")
-
-    assert resp2.status_code == 409
-    data = resp2.json()
+    assert resp.status_code == 409
+    data = resp.json()
     assert data["error"] == "ACTIVE_SESSION_EXISTS"
 
 
@@ -135,15 +136,10 @@ async def test_dispatch_active_session_exists(session_client):
 async def test_list_sessions(session_client):
     """GET /sessions -> 200 + session list."""
     task = await _create_task(session_client)
+    await _dispatch_task(session_client, task["id"])
 
     with patch("app.sessions.service.tmux_gateway") as mock_gw:
-        mock_gw.is_available = AsyncMock(return_value=True)
-        mock_gw.new_session = AsyncMock()
-        mock_gw.send_keys = AsyncMock()
-        mock_gw.send_text_via_buffer = AsyncMock()
         mock_gw.has_session = AsyncMock(return_value=True)
-
-        await session_client.post(f"/tasks/{task['id']}/dispatch")
 
         resp = await session_client.get("/sessions")
 
@@ -160,16 +156,11 @@ async def test_list_sessions(session_client):
 async def test_get_session_detail(session_client):
     """GET /sessions/{id} -> 200 + session detail."""
     task = await _create_task(session_client)
+    dispatch_data = await _dispatch_task(session_client, task["id"])
+    session_id = dispatch_data["id"]
 
     with patch("app.sessions.service.tmux_gateway") as mock_gw:
-        mock_gw.is_available = AsyncMock(return_value=True)
-        mock_gw.new_session = AsyncMock()
-        mock_gw.send_keys = AsyncMock()
-        mock_gw.send_text_via_buffer = AsyncMock()
         mock_gw.has_session = AsyncMock(return_value=True)
-
-        dispatch_resp = await session_client.post(f"/tasks/{task['id']}/dispatch")
-        session_id = dispatch_resp.json()["id"]
 
         resp = await session_client.get(f"/sessions/{session_id}")
 
@@ -200,15 +191,10 @@ async def test_get_session_not_found(session_client):
 async def test_list_sessions_by_task(session_client):
     """GET /tasks/{task_id}/sessions -> 200 + task session history."""
     task = await _create_task(session_client)
+    await _dispatch_task(session_client, task["id"])
 
     with patch("app.sessions.service.tmux_gateway") as mock_gw:
-        mock_gw.is_available = AsyncMock(return_value=True)
-        mock_gw.new_session = AsyncMock()
-        mock_gw.send_keys = AsyncMock()
-        mock_gw.send_text_via_buffer = AsyncMock()
         mock_gw.has_session = AsyncMock(return_value=True)
-
-        await session_client.post(f"/tasks/{task['id']}/dispatch")
 
         resp = await session_client.get(f"/tasks/{task['id']}/sessions")
 
@@ -224,17 +210,12 @@ async def test_list_sessions_by_task(session_client):
 async def test_finish_session(session_client):
     """POST /sessions/{id}/finish -> 200 + finished session."""
     task = await _create_task(session_client)
+    dispatch_data = await _dispatch_task(session_client, task["id"])
+    session_id = dispatch_data["id"]
 
     with patch("app.sessions.service.tmux_gateway") as mock_gw:
-        mock_gw.is_available = AsyncMock(return_value=True)
-        mock_gw.new_session = AsyncMock()
-        mock_gw.send_keys = AsyncMock()
-        mock_gw.send_text_via_buffer = AsyncMock()
         mock_gw.has_session = AsyncMock(return_value=True)
         mock_gw.kill_session = AsyncMock()
-
-        dispatch_resp = await session_client.post(f"/tasks/{task['id']}/dispatch")
-        session_id = dispatch_resp.json()["id"]
 
         resp = await session_client.post(f"/sessions/{session_id}/finish")
 
@@ -255,3 +236,92 @@ async def test_finish_session_not_found(session_client):
     assert resp.status_code == 404
     data = resp.json()
     assert data["error"] == "SESSION_NOT_FOUND"
+
+
+# --- POST /sessions/{session_id}/resume ---
+
+
+async def test_resume_session(session_client):
+    """POST /sessions/{id}/resume -> 201 + new session with same claude_session_id."""
+    task = await _create_task(session_client)
+
+    # Dispatch and manually set claude_session_id via DB
+    dispatch_data = await _dispatch_task(session_client, task["id"])
+    session_id = dispatch_data["id"]
+
+    # Set claude_session_id directly in DB
+    import app.db.connection
+
+    async with app.db.connection.get_db() as db:
+        await db.execute(
+            "UPDATE sessions SET claude_session_id = ? WHERE id = ?",
+            ("claude-uuid-abc", session_id),
+        )
+        await db.commit()
+
+    # Finish the session so we can resume
+    with patch("app.sessions.service.tmux_gateway") as mock_gw:
+        mock_gw.has_session = AsyncMock(return_value=True)
+        mock_gw.kill_session = AsyncMock()
+        await session_client.post(f"/sessions/{session_id}/finish")
+
+    # Resume
+    with patch("app.sessions.service.tmux_gateway") as mock_gw:
+        mock_gw.is_available = AsyncMock(return_value=True)
+        mock_gw.has_session = AsyncMock(return_value=False)
+        mock_gw.new_session_with_resume = AsyncMock()
+        mock_gw.wait_for_ready = AsyncMock()
+        mock_gw.send_text_via_buffer = AsyncMock()
+
+        resp = await session_client.post(f"/sessions/{session_id}/resume")
+
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["claude_session_id"] == "claude-uuid-abc"
+    assert data["task_id"] == task["id"]
+    assert data["status"] == "running"
+    assert data["id"] == session_id  # Same session ID reused
+
+
+async def test_resume_session_not_found(session_client):
+    """POST /sessions/{id}/resume with nonexistent session -> 404."""
+    resp = await session_client.post(
+        "/sessions/00000000-0000-0000-0000-000000000000/resume"
+    )
+
+    assert resp.status_code == 404
+    data = resp.json()
+    assert data["error"] == "SESSION_NOT_FOUND"
+
+
+async def test_resume_session_no_claude_id(session_client):
+    """POST /sessions/{id}/resume when no claude_session_id -> 409."""
+    task = await _create_task(session_client)
+
+    # Dispatch (now always sets claude_session_id)
+    dispatch_data = await _dispatch_task(session_client, task["id"])
+    session_id = dispatch_data["id"]
+
+    # Clear claude_session_id directly in DB to simulate legacy session
+    import app.db.connection
+
+    async with app.db.connection.get_db() as db:
+        await db.execute(
+            "UPDATE sessions SET claude_session_id = NULL WHERE id = ?",
+            (session_id,),
+        )
+        await db.commit()
+
+    # Finish then try resume
+    with patch("app.sessions.service.tmux_gateway") as mock_gw:
+        mock_gw.has_session = AsyncMock(return_value=True)
+        mock_gw.kill_session = AsyncMock()
+        await session_client.post(f"/sessions/{session_id}/finish")
+
+    with patch("app.sessions.service.tmux_gateway") as mock_gw:
+        mock_gw.has_session = AsyncMock(return_value=False)
+        resp = await session_client.post(f"/sessions/{session_id}/resume")
+
+    assert resp.status_code == 409
+    data = resp.json()
+    assert data["error"] == "SESSION_NOT_RESUMABLE"

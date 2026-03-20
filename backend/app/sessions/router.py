@@ -28,6 +28,14 @@ async def finish_session(
     return await service.finish_session(db, session_id)
 
 
+@router.post("/sessions/{session_id}/resume", response_model=SessionResponse)
+async def resume_session(
+    session_id: str,
+    db: aiosqlite.Connection = Depends(get_db),
+) -> SessionResponse:
+    return await service.resume(db, session_id)
+
+
 @router.get("/sessions", response_model=list[SessionResponse])
 async def list_sessions(
     status: str | None = None,

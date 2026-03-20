@@ -33,6 +33,7 @@ export interface SessionResponse {
   status: SessionStatus;
   status_changed_at: string | null;
   tmux_alive: boolean;
+  claude_session_id: string | null;
 }
 
 export interface TaskCreateInput {

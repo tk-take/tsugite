@@ -23,3 +23,4 @@ class SessionResponse(BaseModel):
     status: SessionStatus
     status_changed_at: str | None = None
     tmux_alive: bool = False
+    claude_session_id: str | None = None

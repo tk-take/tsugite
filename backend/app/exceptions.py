@@ -50,6 +50,17 @@ class TmuxCommandFailed(TaskManagerError):
         super().__init__(message)
 
 
+class SessionNotResumable(TaskManagerError):
+    status_code = 409
+    error_code = "SESSION_NOT_RESUMABLE"
+
+    def __init__(self, session_id: str):
+        super().__init__(
+            f"Session {session_id} has no Claude session ID recorded"
+            " and cannot be resumed."
+        )
+
+
 class ActiveSessionExists(TaskManagerError):
     status_code = 409
     error_code = "ACTIVE_SESSION_EXISTS"

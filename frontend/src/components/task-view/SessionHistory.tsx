@@ -19,15 +19,26 @@ function SessionItem({
   session,
   onFinish,
   finishing,
+  onResume,
+  resumingId,
+  canResume,
 }: {
   session: SessionResponse;
   onFinish: (id: string) => void;
   finishing: boolean;
+  onResume: (id: string) => void;
+  resumingId: string | null;
+  canResume: boolean;
 }) {
   const canFinish =
     session.status === "running" ||
     session.status === "suspended" ||
     session.status === "stopped";
+
+  const showResume =
+    canResume &&
+    session.claude_session_id !== null &&
+    (session.status === "stopped" || session.status === "finished");
 
   return (
     <div className="flex items-center justify-between py-2 border-b border-border last:border-b-0">
@@ -48,16 +59,28 @@ function SessionItem({
           {formatDate(session.started_at)}
         </div>
       </div>
-      {canFinish && (
-        <button
-          type="button"
-          onClick={() => onFinish(session.id)}
-          disabled={finishing}
-          className="text-xs px-2 py-1 rounded border border-border text-text2 hover:bg-bg-warm transition-colors disabled:opacity-50"
-        >
-          終了
-        </button>
-      )}
+      <div className="flex items-center gap-1">
+        {showResume && (
+          <button
+            type="button"
+            onClick={() => onResume(session.id)}
+            disabled={resumingId !== null}
+            className="text-xs px-2 py-1 rounded border border-accent text-accent hover:bg-accent hover:text-white transition-colors disabled:opacity-50"
+          >
+            {resumingId === session.id ? "再開中..." : "再開"}
+          </button>
+        )}
+        {canFinish && (
+          <button
+            type="button"
+            onClick={() => onFinish(session.id)}
+            disabled={finishing}
+            className="text-xs px-2 py-1 rounded border border-border text-text2 hover:bg-bg-warm transition-colors disabled:opacity-50"
+          >
+            終了
+          </button>
+        )}
+      </div>
     </div>
   );
 }
@@ -72,6 +95,30 @@ export function SessionHistory({
   const { data: sessions, isLoading } = useTaskSessions(taskId);
   const { mutate } = useSWRConfig();
   const [finishingId, setFinishingId] = useState<string | null>(null);
+  const [resumingId, setResumingId] = useState<string | null>(null);
+
+  const hasActiveSession = sessions?.some(
+    (s) =>
+      s.status === "running" ||
+      s.status === "suspended" ||
+      s.status === "stopped",
+  );
+
+  async function handleResume(sessionId: string) {
+    setResumingId(sessionId);
+    try {
+      await api.post(`/sessions/${sessionId}/resume`);
+      mutate(
+        (key: unknown) =>
+          typeof key === "string" &&
+          (key.startsWith("/tasks") || key.startsWith("/sessions")),
+      );
+    } catch {
+      onError("セッションの再開に失敗しました");
+    } finally {
+      setResumingId(null);
+    }
+  }
 
   async function handleFinish(sessionId: string) {
     setFinishingId(sessionId);
@@ -107,6 +154,9 @@ export function SessionHistory({
           session={session}
           onFinish={handleFinish}
           finishing={finishingId === session.id}
+          onResume={handleResume}
+          resumingId={resumingId}
+          canResume={!hasActiveSession}
         />
       ))}
     </div>

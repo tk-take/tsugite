@@ -9,14 +9,16 @@ async def insert(
     task_id: str,
     tmux_name: str,
     status: str,
+    claude_session_id: str | None = None,
 ) -> dict:
     """Insert a new session and return it as a dict."""
     await db.execute(
         """
-        INSERT INTO sessions (id, task_id, tmux_name, status, status_changed_at)
-        VALUES (?, ?, ?, ?, datetime('now'))
+        INSERT INTO sessions
+            (id, task_id, tmux_name, status, status_changed_at, claude_session_id)
+        VALUES (?, ?, ?, ?, datetime('now'), ?)
         """,
-        (id, task_id, tmux_name, status),
+        (id, task_id, tmux_name, status, claude_session_id),
     )
     await db.commit()
     return await get_by_id(db, id)  # type: ignore[return-value]
@@ -78,6 +80,29 @@ async def count_by_task(db: aiosqlite.Connection, task_id: str) -> int:
     )
     row = await cursor.fetchone()
     return row[0]
+
+
+async def update_claude_session_id(
+    db: aiosqlite.Connection, id: str, claude_session_id: str
+) -> dict | None:
+    """Update the claude_session_id for a session."""
+    await db.execute(
+        "UPDATE sessions SET claude_session_id = ? WHERE id = ?",
+        (claude_session_id, id),
+    )
+    await db.commit()
+    return await get_by_id(db, id)
+
+
+async def reactivate(db: aiosqlite.Connection, id: str) -> dict | None:
+    """Reactivate a finished session: set status to running, clear ended_at."""
+    await db.execute(
+        "UPDATE sessions SET status = 'running', ended_at = NULL,"
+        " status_changed_at = datetime('now') WHERE id = ?",
+        (id,),
+    )
+    await db.commit()
+    return await get_by_id(db, id)
 
 
 async def update_status(
