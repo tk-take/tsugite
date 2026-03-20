@@ -2,6 +2,7 @@ export type TaskStatus =
   | "backlog"
   | "todo"
   | "in_progress"
+  | "waiting"
   | "done"
   | "archive";
 export type TaskPriority = "low" | "medium" | "high";

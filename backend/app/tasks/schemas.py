@@ -9,6 +9,7 @@ class TaskStatus(StrEnum):
     backlog = "backlog"
     todo = "todo"
     in_progress = "in_progress"
+    waiting = "waiting"
     done = "done"
     archive = "archive"
 

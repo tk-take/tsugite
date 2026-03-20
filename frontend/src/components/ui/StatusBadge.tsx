@@ -16,6 +16,11 @@ const config: Record<BadgeStatus, { label: string; bg: string; text: string }> =
       bg: "bg-active-bg",
       text: "text-active",
     },
+    waiting: {
+      label: "Waiting",
+      bg: "bg-waiting-bg",
+      text: "text-waiting",
+    },
     done: { label: "Done", bg: "bg-bg-warm", text: "text-text-m" },
     archive: { label: "Archive", bg: "bg-bg-warm", text: "text-text-m" },
   };

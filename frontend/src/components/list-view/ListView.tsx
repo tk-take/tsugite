@@ -28,6 +28,7 @@ interface ListViewProps {
 const COLUMNS: { title: string; status: TaskStatus }[] = [
   { title: "Todo", status: "todo" },
   { title: "In Progress", status: "in_progress" },
+  { title: "Waiting", status: "waiting" },
   { title: "Done", status: "done" },
 ];
 
