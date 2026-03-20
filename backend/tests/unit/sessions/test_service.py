@@ -95,6 +95,7 @@ class TestDispatch:
         mock_repo.count_by_task = AsyncMock(return_value=2)
         mock_repo.insert = AsyncMock(return_value=_make_session_row())
         mock_tmux.new_session = AsyncMock()
+        mock_tmux.wait_for_ready = AsyncMock()
         mock_tmux.send_text_via_buffer = AsyncMock()
         mock_repo.get_by_id = AsyncMock(
             return_value=_make_session_row(tmux_name="task-001-3")
@@ -111,6 +112,9 @@ class TestDispatch:
         call_args = mock_tmux.new_session.call_args
         assert call_args[0][0] == "task-001-3"  # tmux_name = task_id-3
         assert call_args[1]["working_dir"] is not None  # TASKBASE_DIR passed
+
+        # Verify wait_for_ready called with correct tmux name
+        mock_tmux.wait_for_ready.assert_called_once_with("task-001-3")
 
         # Claude is launched via wrap command in new_session, not send_keys
         mock_tmux.send_keys.assert_not_called()
@@ -139,6 +143,7 @@ class TestDispatch:
         mock_repo.count_by_task = AsyncMock(return_value=0)
         mock_repo.insert = AsyncMock(return_value=_make_session_row())
         mock_tmux.new_session = AsyncMock()
+        mock_tmux.wait_for_ready = AsyncMock()
         mock_tmux.send_text_via_buffer = AsyncMock()
         mock_repo.get_by_id = AsyncMock(
             return_value=_make_session_row(tmux_name="task-001-1")

@@ -1,6 +1,7 @@
 """tmux command wrapper using asyncio.create_subprocess_exec."""
 
 import asyncio
+import re
 import shlex
 import tempfile
 from pathlib import Path
@@ -103,7 +104,7 @@ async def send_text_via_buffer(name: str, text: str) -> None:
         await _run_tmux("paste-buffer", "-t", name)
 
         # Send Enter to confirm
-        await _run_tmux("send-keys", "-t", name, "", "Enter")
+        await send_keys_enter(name)
     finally:
         if tmp_path:
             Path(tmp_path).unlink(missing_ok=True)
@@ -179,6 +180,37 @@ async def capture_pane(name: str) -> bytes:
     proc = await _run_tmux("capture-pane", "-t", name, "-p", "-e", "-S", "-1000")
     stdout = await proc.stdout.read() if proc.stdout else b""
     return stdout
+
+
+async def wait_for_ready(
+    name: str, timeout: float = 30.0, interval: float = 0.5
+) -> None:
+    """Wait until Claude Code is ready for input in the tmux session.
+
+    Polls capture_pane output for the '>' prompt that Claude Code displays
+    when it is ready for input.
+
+    Args:
+        name: Target session name.
+        timeout: Maximum seconds to wait before raising TmuxCommandFailed.
+        interval: Seconds between polls.
+
+    Raises:
+        TmuxCommandFailed: If Claude Code does not become ready within timeout.
+    """
+    _ANSI_ESCAPE = re.compile(rb"\x1b\[[0-9;]*[a-zA-Z]")
+    _READY_PATTERN = re.compile(rb"(?:>|\xe2\x9d\xaf).*$", re.MULTILINE)
+    elapsed = 0.0
+    while elapsed < timeout:
+        output = await capture_pane(name)
+        cleaned = _ANSI_ESCAPE.sub(b"", output)
+        if _READY_PATTERN.search(cleaned):
+            return
+        await asyncio.sleep(interval)
+        elapsed += interval
+    raise TmuxCommandFailed(
+        f"Claude Code did not become ready in {timeout}s (session: {name})"
+    )
 
 
 async def resize_window(name: str, cols: int, rows: int) -> None:

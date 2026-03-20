@@ -84,7 +84,7 @@ class TestNewSession:
             "-d",
             "-s",
             "task-001-1",
-            "claude --theme light --model sonnet; tmux kill-session -t task-001-1",
+            "claude --model sonnet; tmux kill-session -t task-001-1",
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )
@@ -108,7 +108,7 @@ class TestNewSession:
             "TASK_ID=task-001",
             "-e",
             "SESSION_ID=abc-123",
-            "claude --theme light --model sonnet; tmux kill-session -t task-001-1",
+            "claude --model sonnet; tmux kill-session -t task-001-1",
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )
@@ -130,7 +130,7 @@ class TestNewSession:
             "task-001-1",
             "-c",
             "/tmp/taskbase",
-            "claude --theme light --model sonnet; tmux kill-session -t task-001-1",
+            "claude --model sonnet; tmux kill-session -t task-001-1",
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )
@@ -155,7 +155,7 @@ class TestNewSession:
             "/tmp/taskbase",
             "-e",
             "TASK_ID=task-001",
-            "claude --theme light --model sonnet; tmux kill-session -t task-001-1",
+            "claude --model sonnet; tmux kill-session -t task-001-1",
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )
@@ -240,13 +240,12 @@ class TestSendTextViaBuffer:
             "task-001-1",
         )
 
-        # 3. send-keys Enter
+        # 3. send-keys Enter (via send_keys_enter)
         assert calls[2].args == (
             "tmux",
             "send-keys",
             "-t",
             "task-001-1",
-            "",
             "Enter",
         )
 
@@ -377,3 +376,91 @@ class TestListSessions:
 
         with pytest.raises(TmuxCommandFailed):
             await tmux_gateway.list_sessions()
+
+
+class TestWaitForReady:
+    @pytest.mark.asyncio
+    async def test_ready_immediately(self, mock_subprocess):
+        """Returns immediately when prompt is detected on first poll."""
+        mock_subprocess.return_value = _make_mock_process(
+            returncode=0, stdout=b"Welcome to Claude Code\n\n> "
+        )
+
+        await tmux_gateway.wait_for_ready("task-001-1", timeout=5.0, interval=0.1)
+
+    @pytest.mark.asyncio
+    async def test_ready_after_several_polls(self, mock_subprocess):
+        """Returns after prompt appears on a subsequent poll."""
+        not_ready = _make_mock_process(returncode=0, stdout=b"Loading...\n")
+        ready = _make_mock_process(returncode=0, stdout=b"Loading...\nReady\n> ")
+        mock_subprocess.side_effect = [not_ready, not_ready, ready]
+
+        with patch("app.sessions.tmux_gateway.asyncio.sleep", new_callable=AsyncMock):
+            await tmux_gateway.wait_for_ready("task-001-1", timeout=5.0, interval=0.1)
+
+        # capture_pane called 3 times (2 not ready + 1 ready)
+        assert mock_subprocess.call_count == 3
+
+    @pytest.mark.asyncio
+    async def test_timeout_raises(self, mock_subprocess):
+        """Raises TmuxCommandFailed when prompt never appears."""
+        mock_subprocess.return_value = _make_mock_process(
+            returncode=0, stdout=b"Still loading...\n"
+        )
+
+        with patch("app.sessions.tmux_gateway.asyncio.sleep", new_callable=AsyncMock):
+            with pytest.raises(TmuxCommandFailed, match="did not become ready"):
+                await tmux_gateway.wait_for_ready(
+                    "task-001-1", timeout=0.3, interval=0.1
+                )
+
+    @pytest.mark.asyncio
+    async def test_prompt_with_ansi_escapes(self, mock_subprocess):
+        """Detects prompt even with ANSI escape sequences."""
+        mock_subprocess.return_value = _make_mock_process(
+            returncode=0,
+            stdout=b"\x1b[32mClaude\x1b[0m\n\x1b[1m>\x1b[0m ",
+        )
+
+        await tmux_gateway.wait_for_ready("task-001-1", timeout=5.0, interval=0.1)
+
+    @pytest.mark.asyncio
+    async def test_ready_with_unicode_prompt(self, mock_subprocess):
+        """Detects the Unicode ❯ (U+276F) prompt used by Claude Code."""
+        mock_subprocess.return_value = _make_mock_process(
+            returncode=0,
+            stdout="Welcome to Claude Code\n\n❯ ".encode(),
+        )
+
+        await tmux_gateway.wait_for_ready("task-001-1", timeout=5.0, interval=0.1)
+
+    @pytest.mark.asyncio
+    async def test_unicode_prompt_with_ansi_escapes(self, mock_subprocess):
+        """Detects Unicode ❯ prompt even with ANSI escape sequences."""
+        mock_subprocess.return_value = _make_mock_process(
+            returncode=0,
+            stdout=b"\x1b[32mClaude\x1b[0m\n\x1b[1m\xe2\x9d\xaf\x1b[0m ",
+        )
+
+        await tmux_gateway.wait_for_ready("task-001-1", timeout=5.0, interval=0.1)
+
+    @pytest.mark.asyncio
+    async def test_ready_with_nbsp_after_prompt(self, mock_subprocess):
+        """Detects ❯ prompt followed by NBSP (U+00A0) and space."""
+        # Real Claude Code output: ❯ + NBSP + SPACE
+        mock_subprocess.return_value = _make_mock_process(
+            returncode=0,
+            stdout=b"Welcome to Claude Code\n\n\xe2\x9d\xaf \xc2\xa0 \x20",
+        )
+
+        await tmux_gateway.wait_for_ready("task-001-1", timeout=5.0, interval=0.1)
+
+    @pytest.mark.asyncio
+    async def test_ready_with_nbsp_after_ascii_prompt(self, mock_subprocess):
+        """Detects > prompt followed by NBSP (U+00A0)."""
+        mock_subprocess.return_value = _make_mock_process(
+            returncode=0,
+            stdout=b"Ready\n> \xc2\xa0",
+        )
+
+        await tmux_gateway.wait_for_ready("task-001-1", timeout=5.0, interval=0.1)

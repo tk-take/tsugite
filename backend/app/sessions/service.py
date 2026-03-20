@@ -1,6 +1,5 @@
 """Session business logic."""
 
-import asyncio
 import logging
 from datetime import UTC, datetime
 from uuid import uuid4
@@ -76,8 +75,8 @@ async def dispatch(db: aiosqlite.Connection, task_id: str) -> SessionResponse:
         await session_repository.update_status(db, session_id, "finished")
         raise
 
-    # 12. Wait for Claude Code to start (launched via wrap command in new_session)
-    await asyncio.sleep(3)
+    # 12. Wait for Claude Code to become ready (polls capture-pane for prompt)
+    await tmux_gateway.wait_for_ready(tmux_name)
 
     # 13. Send MD content as initial prompt
     await tmux_gateway.send_text_via_buffer(tmux_name, task.body)
