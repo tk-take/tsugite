@@ -2,7 +2,7 @@
 
 from enum import StrEnum
 
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 
 
 class TaskStatus(StrEnum):
@@ -26,11 +26,21 @@ class TaskCreate(BaseModel):
     tags: list[str] = []
     project_id: str | None = None
 
+    @field_validator("project_id", mode="before")
+    @classmethod
+    def empty_str_to_none(cls, v: str | None) -> str | None:
+        return v if v else None
+
 
 class TaskUpdate(BaseModel):
     status: TaskStatus | None = None
     priority: TaskPriority | None = None
     project_id: str | None = None
+
+    @field_validator("project_id", mode="before")
+    @classmethod
+    def empty_str_to_none(cls, v: str | None) -> str | None:
+        return v if v else None
 
 
 class TaskSummary(BaseModel):
