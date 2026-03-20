@@ -13,10 +13,14 @@ export function SidebarHeader({
     <div>
       <div className="flex items-center justify-between px-4 py-3">
         <div className="flex items-center gap-2">
-          <span className="bg-accent text-white text-xs font-bold px-1.5 py-0.5 rounded">
-            TM
+          <img
+            src="/tsugite_icon_transparent.png"
+            alt="tsugite"
+            className="w-7 h-7 rounded"
+          />
+          <span className="font-semibold text-text tracking-widest text-base uppercase">
+            Tsugite
           </span>
-          <span className="font-semibold text-text">Task Manager</span>
         </div>
         <button
           type="button"

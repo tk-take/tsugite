@@ -6,9 +6,10 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from app.hooks.notifier import send_macos_notification
+from app.hooks.notifier import _ICON_PATH, send_macos_notification
 
 PATCH_TARGET = "app.hooks.notifier.asyncio.create_subprocess_exec"
+ICON_PATH_EXISTS = "app.hooks.notifier._ICON_PATH"
 
 
 class TestSendMacosNotification:
@@ -21,7 +22,8 @@ class TestSendMacosNotification:
         with patch(PATCH_TARGET, return_value=mock_proc) as mock_exec:
             await send_macos_notification("Fix bug", "task-001-1")
 
-            mock_exec.assert_called_once_with(
+            args = mock_exec.call_args
+            assert args[0][:7] == (
                 "terminal-notifier",
                 "-title",
                 "tsugite: ユーザー入力待ち",
@@ -29,9 +31,14 @@ class TestSendMacosNotification:
                 "Fix bug — task-001-1",
                 "-sound",
                 "default",
-                stdout=asyncio.subprocess.DEVNULL,
-                stderr=asyncio.subprocess.PIPE,
             )
+            # -appIcon is optional (depends on file existence)
+            if _ICON_PATH.exists():
+                assert args[0][7:9] == ("-appIcon", str(_ICON_PATH))
+            assert args[1] == {
+                "stdout": asyncio.subprocess.DEVNULL,
+                "stderr": asyncio.subprocess.PIPE,
+            }
 
     @pytest.mark.asyncio
     async def test_success_stopped(self) -> None:
@@ -42,7 +49,8 @@ class TestSendMacosNotification:
         with patch(PATCH_TARGET, return_value=mock_proc) as mock_exec:
             await send_macos_notification("Fix bug", "task-001-1", status="stopped")
 
-            mock_exec.assert_called_once_with(
+            args = mock_exec.call_args
+            assert args[0][:7] == (
                 "terminal-notifier",
                 "-title",
                 "tsugite: ユーザー確認待ち",
@@ -50,9 +58,13 @@ class TestSendMacosNotification:
                 "Fix bug — task-001-1",
                 "-sound",
                 "default",
-                stdout=asyncio.subprocess.DEVNULL,
-                stderr=asyncio.subprocess.PIPE,
             )
+            if _ICON_PATH.exists():
+                assert args[0][7:9] == ("-appIcon", str(_ICON_PATH))
+            assert args[1] == {
+                "stdout": asyncio.subprocess.DEVNULL,
+                "stderr": asyncio.subprocess.PIPE,
+            }
 
     @pytest.mark.asyncio
     async def test_failure_logs_warning(self, caplog: pytest.LogCaptureFixture) -> None:
