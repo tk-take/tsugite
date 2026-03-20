@@ -33,7 +33,7 @@ export function TaskItem({ task, selected, category, onClick }: TaskItemProps) {
         <span className="font-medium text-sm text-text truncate">
           {task.title}
         </span>
-        <StatusBadge status={task.latestSession?.status ?? task.status} />
+        <StatusBadge status={task.latestSession?.status ?? "no_session"} />
       </div>
       {task.latestSession && (
         <div className="text-xs text-text2 mt-0.5 font-mono">
