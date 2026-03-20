@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useCreateTask } from "../../hooks/useCreateTask.ts";
+import { useProjects } from "../../hooks/useProjects.ts";
 import { ApiError } from "../../lib/api.ts";
 import type { TaskPriority } from "../../lib/types.ts";
 
@@ -18,18 +19,44 @@ export function DetailCreate({
 }: DetailCreateProps) {
   const [title, setTitle] = useState("");
   const [priority, setPriority] = useState<TaskPriority>("medium");
+  const [projectId, setProjectId] = useState<string | null>(null);
   const [tagsInput, setTagsInput] = useState("");
-  const [body, setBody] = useState("");
+  const [overview, setOverview] = useState("");
+  const [purpose, setPurpose] = useState("");
+  const [tasks, setTasks] = useState("");
+  const [deliverables, setDeliverables] = useState("");
+  const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
 
   const { createTask, createAndDispatch } = useCreateTask();
+  const { projects } = useProjects();
 
   function parseTags(input: string): string[] {
     return input
       .split(",")
       .map((t) => t.trim())
       .filter((t) => t.length > 0);
+  }
+
+  function buildBody(): string {
+    const sections: string[] = [];
+    if (overview.trim()) {
+      sections.push(`## 概要\n\n${overview.trim()}`);
+    }
+    if (purpose.trim()) {
+      sections.push(`## 目的\n\n${purpose.trim()}`);
+    }
+    if (tasks.trim()) {
+      sections.push(`## 作業内容\n\n${tasks.trim()}`);
+    }
+    if (deliverables.trim()) {
+      sections.push(`## 成果物\n\n${deliverables.trim()}`);
+    }
+    if (notes.trim()) {
+      sections.push(`## 備考\n\n${notes.trim()}`);
+    }
+    return sections.join("\n\n");
   }
 
   async function handleSubmit(withDispatch: boolean) {
@@ -43,9 +70,10 @@ export function DetailCreate({
 
     const input = {
       title: trimmedTitle,
-      body,
+      body: buildBody(),
       priority,
       tags: parseTags(tagsInput),
+      project_id: projectId,
     };
 
     try {
@@ -68,75 +96,124 @@ export function DetailCreate({
   }
 
   return (
-    <div className="space-y-4">
-      <div>
-        <label className="block text-sm text-text2 mb-1">
-          タイトル
+    <div className="flex flex-col h-full">
+      {/* Meta controls bar */}
+      <div className="flex items-center gap-6 px-4 py-3 border-b border-border bg-bg-warm">
+        <div className="flex items-center gap-2">
+          <span className="text-sm text-text2">優先度:</span>
+          {priorities.map((p) => (
+            <label key={p} className="flex items-center gap-1 cursor-pointer">
+              <input
+                type="radio"
+                name="priority"
+                value={p}
+                checked={priority === p}
+                onChange={() => setPriority(p)}
+                className="accent-accent"
+              />
+              <span className="text-sm text-text">
+                {p === "high" ? "High" : p === "medium" ? "Medium" : "Low"}
+              </span>
+            </label>
+          ))}
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="text-sm text-text2">プロジェクト:</span>
+          <select
+            value={projectId ?? ""}
+            onChange={(e) => setProjectId(e.target.value || null)}
+            className="text-sm border border-border rounded px-2 py-1 bg-bg text-text"
+          >
+            <option value="">なし</option>
+            {projects.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="text-sm text-text2">タグ:</span>
           <input
             type="text"
-            className="mt-1 w-full border border-border rounded-lg px-3 py-2 bg-bg-card text-text focus:outline-none focus:ring-2 focus:ring-accent"
-            placeholder="タスクのタイトル"
-            value={title}
-            onChange={(e) => {
-              setTitle(e.target.value);
-              if (validationError) setValidationError(null);
-            }}
+            className="text-sm border border-border rounded px-2 py-1 bg-bg text-text w-48"
+            placeholder="カンマ区切り"
+            value={tagsInput}
+            onChange={(e) => setTagsInput(e.target.value)}
           />
-        </label>
-        {validationError && (
-          <p className="text-red-500 text-sm mt-1">{validationError}</p>
-        )}
+        </div>
       </div>
 
-      <div className="flex gap-6">
+      {/* Form body */}
+      <div className="flex-1 overflow-y-auto p-4 space-y-4">
+        {/* Title */}
         <div>
-          <span className="block text-sm text-text2 mb-1">優先度</span>
-          <div className="flex gap-1">
-            {priorities.map((p) => (
-              <button
-                key={p}
-                type="button"
-                onClick={() => setPriority(p)}
-                className={`px-3 py-1 text-sm rounded capitalize ${
-                  priority === p
-                    ? "bg-accent text-white"
-                    : "bg-bg-warm text-text2 hover:bg-border"
-                }`}
-              >
-                {p}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="flex-1">
-          <label className="block text-sm text-text2 mb-1">
-            タグ
+          <label className="block text-sm font-medium text-text mb-1">
+            タイトル <span className="text-red-500">*</span>
             <input
               type="text"
-              className="mt-1 w-full border border-border rounded px-3 py-1 text-sm bg-bg-card text-text focus:outline-none focus:ring-2 focus:ring-accent"
-              placeholder="カンマ区切り（例: backend, auth）"
-              value={tagsInput}
-              onChange={(e) => setTagsInput(e.target.value)}
+              className="mt-1 w-full border border-border rounded-lg px-3 py-2 bg-bg-card text-text focus:outline-none focus:ring-2 focus:ring-accent"
+              placeholder="タスクのタイトル"
+              value={title}
+              onChange={(e) => {
+                setTitle(e.target.value);
+                if (validationError) setValidationError(null);
+              }}
             />
           </label>
+          {validationError && (
+            <p className="text-red-500 text-sm mt-1">{validationError}</p>
+          )}
         </div>
+
+        {/* 概要 */}
+        <SectionField
+          label="概要"
+          placeholder="タスクの簡潔な説明"
+          value={overview}
+          onChange={setOverview}
+          rows={2}
+        />
+
+        {/* 目的 */}
+        <SectionField
+          label="目的"
+          placeholder="なぜこのタスクが必要か。背景や動機"
+          value={purpose}
+          onChange={setPurpose}
+          rows={2}
+        />
+
+        {/* 作業内容 */}
+        <SectionField
+          label="作業内容"
+          placeholder="- [ ] 具体的にやること1&#10;- [ ] 具体的にやること2"
+          value={tasks}
+          onChange={setTasks}
+          rows={4}
+        />
+
+        {/* 成果物 */}
+        <SectionField
+          label="成果物"
+          placeholder="完了時に何ができているか"
+          value={deliverables}
+          onChange={setDeliverables}
+          rows={2}
+        />
+
+        {/* 備考 */}
+        <SectionField
+          label="備考"
+          placeholder="補足情報・制約・参考リンクなど"
+          value={notes}
+          onChange={setNotes}
+          rows={2}
+        />
       </div>
 
-      <div>
-        <label className="block text-sm text-text2 mb-1">
-          タスク内容（Markdown）
-          <textarea
-            className="mt-1 w-full border border-border rounded-lg p-3 bg-bg-card text-text resize-none focus:outline-none focus:ring-2 focus:ring-accent font-mono text-sm"
-            rows={10}
-            placeholder="タスクの詳細をMarkdownで入力..."
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-          />
-        </label>
-      </div>
-
-      <div className="flex gap-3 justify-end pt-2">
+      {/* Footer */}
+      <div className="flex gap-3 justify-end px-4 py-3 border-t border-border">
         <button
           type="button"
           onClick={onCancel}
@@ -162,6 +239,35 @@ export function DetailCreate({
           {submitting ? "作成中..." : "作成+セッション起動"}
         </button>
       </div>
+    </div>
+  );
+}
+
+function SectionField({
+  label,
+  placeholder,
+  value,
+  onChange,
+  rows,
+}: {
+  label: string;
+  placeholder: string;
+  value: string;
+  onChange: (v: string) => void;
+  rows: number;
+}) {
+  return (
+    <div>
+      <label className="block text-sm font-medium text-text mb-1">
+        {label}
+        <textarea
+          className="mt-1 w-full border border-border rounded-lg p-3 bg-bg-card text-text resize-none focus:outline-none focus:ring-2 focus:ring-accent font-mono text-sm"
+          rows={rows}
+          placeholder={placeholder}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      </label>
     </div>
   );
 }

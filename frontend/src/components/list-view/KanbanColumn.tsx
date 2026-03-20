@@ -32,9 +32,18 @@ export function KanbanColumn({
 
   const sortedTasks = useMemo(
     () =>
-      [...tasks].sort(
-        (a, b) => PRIORITY_WEIGHT[a.priority] - PRIORITY_WEIGHT[b.priority],
-      ),
+      [...tasks].sort((a, b) => {
+        // 1. Priority
+        const pw = PRIORITY_WEIGHT[a.priority] - PRIORITY_WEIGHT[b.priority];
+        if (pw !== 0) return pw;
+        // 2. Project (null last, then alphabetical)
+        if (a.project_id !== b.project_id) {
+          if (a.project_id == null) return 1;
+          if (b.project_id == null) return -1;
+          return a.project_id.localeCompare(b.project_id);
+        }
+        return 0;
+      }),
     [tasks],
   );
 

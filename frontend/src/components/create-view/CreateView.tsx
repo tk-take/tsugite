@@ -3,9 +3,8 @@ import { api } from "../../lib/api.ts";
 import type { SessionResponse } from "../../lib/types.ts";
 import { DetailCreate } from "./DetailCreate.tsx";
 import { InteractiveCreate } from "./InteractiveCreate.tsx";
-import { QuickCreate } from "./QuickCreate.tsx";
 
-type CreateMode = "quick" | "detail" | "interactive";
+type CreateMode = "interactive" | "detail";
 
 interface CreateViewProps {
   onTaskCreated: (taskId: string) => void;
@@ -13,7 +12,7 @@ interface CreateViewProps {
 }
 
 export function CreateView({ onTaskCreated, onCancel }: CreateViewProps) {
-  const [mode, setMode] = useState<CreateMode>("quick");
+  const [mode, setMode] = useState<CreateMode>("interactive");
   const [toast, setToast] = useState<string | null>(null);
   const activeSessionRef = useRef<SessionResponse | null>(null);
 
@@ -48,79 +47,38 @@ export function CreateView({ onTaskCreated, onCancel }: CreateViewProps) {
     activeSessionRef.current = session;
   }, []);
 
-  if (mode === "interactive") {
-    return (
-      <div className="h-full flex flex-col">
-        <div className="px-8 pt-8">
-          <h1 className="text-xl font-bold text-text mb-6">新規タスク作成</h1>
-          <div className="flex gap-1 mb-6">
-            <TabButton
-              label="AIに指示"
-              active={false}
-              onClick={() => setMode("quick")}
-            />
-            <TabButton
-              label="手動入力"
-              active={false}
-              onClick={() => setMode("detail")}
-            />
-            <TabButton
-              label="AI対話"
-              active={true}
-              onClick={() => setMode("interactive")}
-            />
-          </div>
-        </div>
-        <div className="flex-1 overflow-hidden mx-8 mb-8 border border-border rounded-lg">
-          <InteractiveCreate
-            onCreated={onTaskCreated}
-            onCancel={onCancel}
-            existingSession={activeSessionRef.current}
-            onSessionChange={handleSessionChange}
-          />
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="h-full overflow-y-auto p-8">
-      <div className="max-w-2xl mx-auto">
+    <div className="h-full flex flex-col">
+      <div className="px-8 pt-8">
         <h1 className="text-xl font-bold text-text mb-6">新規タスク作成</h1>
-
         <div className="flex gap-1 mb-6">
           <TabButton
-            label="AIに指示"
-            active={mode === "quick"}
-            onClick={() => setMode("quick")}
+            label="AI対話"
+            active={mode === "interactive"}
+            onClick={() => setMode("interactive")}
           />
           <TabButton
             label="手動入力"
             active={mode === "detail"}
             onClick={() => setMode("detail")}
           />
-          <TabButton
-            label="AI対話"
-            active={false}
-            onClick={() => setMode("interactive")}
+        </div>
+      </div>
+      <div className="flex-1 overflow-hidden mx-8 mb-8 border border-border rounded-lg">
+        {mode === "interactive" ? (
+          <InteractiveCreate
+            onCreated={onTaskCreated}
+            onCancel={onCancel}
+            existingSession={activeSessionRef.current}
+            onSessionChange={handleSessionChange}
           />
-        </div>
-
-        <div className="bg-bg-card border border-border rounded-lg p-6">
-          {mode === "quick" ? (
-            <QuickCreate
-              onCreated={onTaskCreated}
-              onCancel={onCancel}
-              onError={handleError}
-            />
-          ) : (
-            <DetailCreate
-              onCreated={onTaskCreated}
-              onCancel={onCancel}
-              onError={handleError}
-            />
-          )}
-        </div>
+        ) : (
+          <DetailCreate
+            onCreated={onTaskCreated}
+            onCancel={onCancel}
+            onError={handleError}
+          />
+        )}
       </div>
 
       {toast && (

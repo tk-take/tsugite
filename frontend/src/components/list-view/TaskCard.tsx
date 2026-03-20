@@ -1,7 +1,6 @@
 import type { SessionResponse, TaskSummary } from "../../lib/types.ts";
 import { PriorityDot } from "../ui/PriorityDot.tsx";
 import { StatusBadge } from "../ui/StatusBadge.tsx";
-import { Tag } from "../ui/Tag.tsx";
 
 interface TaskCardProps {
   task: TaskSummary;
@@ -15,32 +14,28 @@ export function TaskCard({ task, latestSession, onClick }: TaskCardProps) {
   return (
     <button
       type="button"
-      className="w-full bg-bg-card rounded-lg border border-border p-4 text-left cursor-pointer hover:shadow-md transition-shadow"
+      className="w-full bg-bg-card rounded-lg border border-border px-3 py-2 text-left cursor-pointer hover:shadow-md transition-shadow"
       onClick={() => onClick(task.id)}
     >
-      <div className="flex items-center gap-2 mb-2">
+      <div className="flex items-center gap-1.5 mb-1">
         <PriorityDot priority={task.priority} />
         <span className="font-bold text-text truncate flex-1">
           {task.title}
         </span>
       </div>
 
-      <div className="flex items-center gap-2 mb-3">
-        <span className="font-mono text-xs text-text2">{task.id}</span>
+      <div className="flex items-center gap-1.5">
         <StatusBadge status={task.status} />
+        {task.project_id && (
+          <span className="text-xs text-text2 bg-bg-warm rounded px-1.5 py-0.5">
+            {task.project_id}
+          </span>
+        )}
       </div>
 
       {isSuspended && (
-        <div className="bg-waiting-bg text-waiting text-sm px-3 py-2 rounded mb-3">
+        <div className="bg-waiting-bg text-waiting text-sm px-2 py-1.5 rounded mt-1.5">
           AIからの応答待ち -- ターミナルを確認してください
-        </div>
-      )}
-
-      {task.tags.length > 0 && (
-        <div className="flex flex-wrap gap-1">
-          {task.tags.map((tag) => (
-            <Tag key={tag} label={tag} />
-          ))}
         </div>
       )}
     </button>

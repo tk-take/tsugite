@@ -224,10 +224,15 @@ export function InteractiveCreate({
         <div className="flex-1 p-4">
           <textarea
             className="w-full h-full border border-border rounded-lg p-3 bg-bg-card text-text resize-none focus:outline-none focus:ring-2 focus:ring-accent"
-            placeholder="作成したいタスクの内容を書いてください。AIと対話しながら詳細を詰めます..."
+            placeholder="作成したいタスクの内容を書いてください。AIと対話しながら詳細を詰めます...（⌘+Enter で開始）"
             value={text}
             onChange={(e) => setText(e.target.value)}
-            autoFocus
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && e.metaKey && text.trim() && !starting) {
+                e.preventDefault();
+                handleStartSession();
+              }
+            }}
           />
         </div>
         <div className="flex gap-3 justify-end px-4 py-3 border-t border-border">
