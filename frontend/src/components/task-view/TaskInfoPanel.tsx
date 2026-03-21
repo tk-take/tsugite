@@ -8,6 +8,7 @@ import { useSWRConfig } from "swr";
 import { useTask } from "../../hooks/useTask.ts";
 import { useTaskSessions } from "../../hooks/useTaskSessions.ts";
 import { api } from "../../lib/api.ts";
+import { resolveRelativePath } from "../../lib/resolve-path.ts";
 import type { SessionResponse } from "../../lib/types.ts";
 import { PriorityDot } from "../ui/PriorityDot.tsx";
 import { StatusBadge } from "../ui/StatusBadge.tsx";
@@ -203,11 +204,84 @@ export function TaskInfoPanel({ taskId, onMdLinkClick }: TaskInfoPanelProps) {
       {/* Tab content */}
       <div className="flex-1 overflow-y-auto p-4">
         {activeTab === "content" && (
-          <TaskContent
-            body={task.body}
-            onLinkClick={onMdLinkClick}
-            baseMdPath={task.md_relative_path ?? undefined}
-          />
+          <>
+            {task.links && task.links.length > 0 && (
+              <div className="mb-3 rounded border border-border bg-bg-warm px-3 py-2">
+                <div className="text-xs font-medium text-text2 mb-1.5">
+                  Links
+                </div>
+                <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm">
+                  {task.links.map((link) => {
+                    const isExternal = /^https?:\/\//.test(link.href);
+                    if (isExternal) {
+                      return (
+                        <a
+                          key={link.href}
+                          href={link.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-accent hover:opacity-80 underline inline-flex items-center gap-1"
+                        >
+                          <svg
+                            className="w-3 h-3 shrink-0"
+                            viewBox="0 0 16 16"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.5"
+                            role="img"
+                            aria-label="外部リンク"
+                          >
+                            <path
+                              d="M6 3H3v10h10v-3M9 2h5v5M14 2L7 9"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            />
+                          </svg>
+                          {link.label}
+                        </a>
+                      );
+                    }
+                    const resolvedPath = task.md_relative_path
+                      ? resolveRelativePath(link.href, task.md_relative_path)
+                      : null;
+                    return (
+                      <button
+                        key={link.href}
+                        type="button"
+                        onClick={() => {
+                          if (resolvedPath && onMdLinkClick)
+                            onMdLinkClick(resolvedPath);
+                        }}
+                        className="text-accent hover:opacity-80 underline inline-flex items-center gap-1"
+                      >
+                        <svg
+                          className="w-3 h-3 shrink-0"
+                          viewBox="0 0 16 16"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.5"
+                          role="img"
+                          aria-label="ファイル"
+                        >
+                          <path
+                            d="M4 2h8l2 2v10H2V2h2z"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          />
+                        </svg>
+                        {link.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+            <TaskContent
+              body={task.body}
+              onLinkClick={onMdLinkClick}
+              baseMdPath={task.md_relative_path ?? undefined}
+            />
+          </>
         )}
         {activeTab === "sessions" && (
           <SessionHistory taskId={taskId} onError={showError} />

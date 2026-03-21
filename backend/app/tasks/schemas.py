@@ -73,7 +73,15 @@ class TaskSummary(BaseModel):
     project_id: str | None = None
 
 
+class LinkItem(BaseModel):
+    """タスクに紐づくリンク。URLまたはローカルMDファイルパス。"""
+
+    label: str
+    href: str
+
+
 class TaskDetail(TaskSummary):
     """詳細用レスポンス（MDファイルのbody含む）。"""
 
     body: str = ""
+    links: list[LinkItem] = []

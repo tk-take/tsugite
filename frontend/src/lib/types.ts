@@ -38,10 +38,18 @@ export interface TaskSummary {
   project_id: string | null;
 }
 
+/** タスクに紐づくリンク */
+export interface LinkItem {
+  label: string;
+  href: string;
+}
+
 /** タスク詳細（MDファイルのbodyを含む） */
 export interface TaskDetail extends TaskSummary {
   /** MDファイルのfrontmatter以降の本文 */
   body: string;
+  /** frontmatterで定義されたリンク一覧 */
+  links: LinkItem[];
 }
 
 /** セッション情報のAPIレスポンス */

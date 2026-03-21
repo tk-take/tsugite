@@ -93,7 +93,13 @@ class TaskService:
         if md_data is None:
             return TaskDetail(**row, md_relative_path=md_rel, md_missing=True)
 
-        return TaskDetail(**row, body=md_data.get("body", ""), md_relative_path=md_rel)
+        links = md_data.get("links") or []
+        return TaskDetail(
+            **row,
+            body=md_data.get("body", ""),
+            md_relative_path=md_rel,
+            links=links,
+        )
 
     async def list_tasks(
         self, db: aiosqlite.Connection, status: TaskStatus | None = None
