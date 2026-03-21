@@ -12,7 +12,6 @@ import { resolveRelativePath } from "../../lib/resolve-path.ts";
 import type { SessionResponse } from "../../lib/types.ts";
 import { PriorityDot } from "../ui/PriorityDot.tsx";
 import { StatusBadge } from "../ui/StatusBadge.tsx";
-import { Tag } from "../ui/Tag.tsx";
 import { SessionHistory } from "./SessionHistory.tsx";
 import { TaskContent } from "./TaskContent.tsx";
 import { WaitingPrompt } from "./WaitingPrompt.tsx";
@@ -130,49 +129,47 @@ export function TaskInfoPanel({ taskId, onMdLinkClick }: TaskInfoPanelProps) {
       )}
 
       {/* Header */}
-      <div className="p-4 border-b border-border">
+      <div className="px-4 pt-3 pb-2 border-b border-border">
         <div className="flex items-center gap-2 mb-1">
           <span className="font-mono text-sm text-text2">{task.id}</span>
           <StatusBadge status={task.status} />
           <PriorityDot priority={task.priority} />
+          {task.project_id && (
+            <span className="text-xs text-text2 bg-bg-warm px-1.5 py-0.5 rounded">
+              {task.project_id}
+            </span>
+          )}
         </div>
-        <h2 className="text-xl font-bold text-text mb-2">{task.title}</h2>
-        {task.tags.length > 0 && (
-          <div className="flex flex-wrap gap-1">
-            {task.tags.map((tag) => (
-              <Tag key={tag} label={tag} />
-            ))}
-          </div>
-        )}
+        <div className="flex items-center gap-3">
+          <h2 className="text-xl font-bold text-text flex-1 min-w-0 truncate">{task.title}</h2>
+          {!hasActiveSession && (
+            <div className="flex gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={handleDispatch}
+                disabled={dispatching || resuming}
+                className="px-4 py-1.5 rounded bg-accent text-white text-sm font-medium hover:opacity-90 transition-opacity disabled:opacity-50"
+              >
+                {dispatching ? "起動中..." : "起動"}
+              </button>
+              {resumableSession && (
+                <button
+                  type="button"
+                  onClick={handleResume}
+                  disabled={resuming || dispatching}
+                  className="px-4 py-1.5 rounded border border-accent text-accent text-sm font-medium hover:bg-accent hover:text-white transition-colors disabled:opacity-50"
+                >
+                  {resuming ? "再開中..." : "再開"}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* WaitingPrompt */}
       {latestSession?.status === "suspended" && (
         <WaitingPrompt session={latestSession} />
-      )}
-
-      {/* Dispatch / Resume buttons */}
-      {!hasActiveSession && (
-        <div className="px-4 py-2 border-b border-border flex gap-2">
-          <button
-            type="button"
-            onClick={handleDispatch}
-            disabled={dispatching || resuming}
-            className="flex-1 py-2 rounded bg-accent text-white text-sm font-medium hover:opacity-90 transition-opacity disabled:opacity-50"
-          >
-            {dispatching ? "起動中..." : "セッションを起動"}
-          </button>
-          {resumableSession && (
-            <button
-              type="button"
-              onClick={handleResume}
-              disabled={resuming || dispatching}
-              className="flex-1 py-2 rounded border border-accent text-accent text-sm font-medium hover:bg-accent hover:text-white transition-colors disabled:opacity-50"
-            >
-              {resuming ? "再開中..." : "前回から再開"}
-            </button>
-          )}
-        </div>
       )}
 
       {/* Tabs */}
@@ -202,7 +199,7 @@ export function TaskInfoPanel({ taskId, onMdLinkClick }: TaskInfoPanelProps) {
       </div>
 
       {/* Tab content */}
-      <div className="flex-1 overflow-y-auto p-4">
+      <div className="flex-1 overflow-y-auto px-4 pt-2 pb-4">
         {activeTab === "content" && (
           <>
             {task.links && task.links.length > 0 && (
