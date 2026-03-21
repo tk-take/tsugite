@@ -100,8 +100,13 @@ async def dispatch(db: aiosqlite.Connection, task_id: str) -> SessionResponse:
     # 12. Wait for Claude Code to become ready (polls capture-pane for prompt)
     await tmux_gateway.wait_for_ready(tmux_name)
 
-    # 13. Send MD content as initial prompt
-    await tmux_gateway.send_text_via_buffer(tmux_name, task.body)
+    # 13. Send task-executor skill instruction + MD content as initial prompt
+    prompt = (
+        "まず .claude/skills/task-executor.md を Read ツールで読み込み、"  # taskbase が cwd
+        "その指示に従ってタスクを実行してください。\n\n"
+        f"## タスク内容\n\n{task.body}"
+    )
+    await tmux_gateway.send_text_via_buffer(tmux_name, prompt)
 
     # 14. Update task status if needed
     if task.status == TaskStatus.todo:
