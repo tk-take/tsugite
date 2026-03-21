@@ -1,7 +1,13 @@
+/**
+ * タスクまたはセッションのステータスを色付きバッジで表示するコンポーネント。
+ * ステータスごとに背景色・テキスト色・ラベルが定義されている。
+ */
 import type { SessionStatus, TaskStatus } from "../../lib/types.ts";
 
+/** タスクステータス・セッションステータス・セッションなしを統合した型 */
 type BadgeStatus = TaskStatus | SessionStatus | "no_session";
 
+/** ステータスごとのラベル・背景色・テキスト色の定義 */
 const config: Record<BadgeStatus, { label: string; bg: string; text: string }> =
   {
     running: { label: "Running", bg: "bg-active-bg", text: "text-active" },

@@ -1,3 +1,7 @@
+/**
+ * ルートレイアウトコンポーネント。
+ * Sidebar + MainArea の2カラム構成で、currentView に応じてメインエリアの表示を切り替える。
+ */
 import { useState } from "react";
 import { CreateView } from "./components/create-view/CreateView.tsx";
 import { ListView } from "./components/list-view/ListView.tsx";
@@ -5,8 +9,10 @@ import { Sidebar } from "./components/sidebar/Sidebar.tsx";
 import { TaskView } from "./components/task-view/TaskView.tsx";
 import { useTaskEvents } from "./hooks/useTaskEvents.ts";
 
+/** メインエリアのビュー種別 */
 type CurrentView = "task" | "list" | "create";
 
+/** WebSocketイベントの購読とビュー状態管理を担うアプリ本体 */
 function AppContent() {
   useTaskEvents();
 

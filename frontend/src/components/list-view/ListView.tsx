@@ -1,3 +1,8 @@
+/**
+ * Kanbanボード形式のタスク一覧ビュー。
+ * Todo / In Progress / Waiting / Done の4カラムにタスクを表示し、
+ * ドラッグ&ドロップでステータスを変更できる（楽観的更新）。
+ */
 import {
   DndContext,
   type DragEndEvent,
@@ -25,6 +30,7 @@ interface ListViewProps {
   onTaskSelect: (taskId: string) => void;
 }
 
+/** Kanbanに表示するカラム定義 */
 const COLUMNS: { title: string; status: TaskStatus }[] = [
   { title: "Todo", status: "todo" },
   { title: "In Progress", status: "in_progress" },
@@ -36,6 +42,7 @@ export function ListView({ onTaskSelect }: ListViewProps) {
   const { data: tasks } = useTasks();
   const { data: sessions } = useSessions();
 
+  /** 各タスクの最新セッションをマップとして算出 */
   const latestSessionByTask = useMemo(() => {
     const map = new Map<string, SessionResponse>();
     if (sessions) {
@@ -50,6 +57,7 @@ export function ListView({ onTaskSelect }: ListViewProps) {
     return map;
   }, [sessions]);
 
+  /** タスクをステータスごとにグルーピング */
   const tasksByStatus = useMemo(() => {
     const grouped = new Map<string, TaskSummary[]>();
     for (const col of COLUMNS) {
@@ -88,6 +96,7 @@ export function ListView({ onTaskSelect }: ListViewProps) {
     }
   }
 
+  /** ドラッグ完了時にステータスを楽観的更新し、バックエンドにPATCHリクエストを送信 */
   async function handleDragEnd(event: DragEndEvent) {
     setActiveTask(null);
     const { active, over } = event;

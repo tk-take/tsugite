@@ -1,4 +1,8 @@
-"""SQLite repository for the tasks table."""
+"""tasksテーブルのSQLiteリポジトリ。
+
+タスクのCRUD操作をモジュールレベル関数として提供する。
+状態を持たず、db接続は呼び出し元から引数で受け取る。
+"""
 
 import json
 
@@ -16,7 +20,7 @@ async def insert(
     tags: list[str] | None = None,
     project_id: str | None = None,
 ) -> dict:
-    """Insert a new task and return it as a dict."""
+    """新規タスクを挿入し、挿入結果をdictで返す。"""
     tags_json = json.dumps(tags or [])
     await db.execute(
         """

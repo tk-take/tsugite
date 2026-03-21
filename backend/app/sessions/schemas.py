@@ -1,4 +1,4 @@
-"""Pydantic models for sessions."""
+"""セッションのPydanticモデル。"""
 
 from enum import StrEnum
 
@@ -6,6 +6,8 @@ from pydantic import BaseModel
 
 
 class SessionStatus(StrEnum):
+    """セッションの状態遷移: running → suspended/stopped → finished"""
+
     running = "running"
     suspended = "suspended"
     stopped = "stopped"
@@ -13,7 +15,7 @@ class SessionStatus(StrEnum):
 
 
 class CreateTaskSessionRequest(BaseModel):
-    """Request to create a task creation session."""
+    """タスク作成セッション起動リクエスト。"""
 
     initial_prompt: str = ""
     priority: str = "medium"
@@ -21,14 +23,14 @@ class CreateTaskSessionRequest(BaseModel):
 
 
 class UpdateMetaRequest(BaseModel):
-    """Request to update session metadata (priority/project)."""
+    """セッションメタデータ（優先度・プロジェクト）更新リクエスト。"""
 
     priority: str | None = None
     project_id: str | None = None
 
 
 class SessionResponse(BaseModel):
-    """セッション情報"""
+    """セッション情報のレスポンス。tmux_aliveはtmuxの実際の生存状態を表す。"""
 
     id: str
     task_id: str | None = None

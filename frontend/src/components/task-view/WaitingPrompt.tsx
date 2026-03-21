@@ -1,5 +1,9 @@
 import type { SessionResponse } from "../../lib/types.ts";
 
+/**
+ * AIからの質問待ちプロンプト。
+ * 最新セッションがsuspendedの場合に表示され、ユーザーにターミナルでの返答を促す。
+ */
 export function WaitingPrompt({ session }: { session: SessionResponse }) {
   return (
     <div className="bg-waiting-bg border-l-4 border-waiting p-3 mx-4 mb-4 rounded-r">

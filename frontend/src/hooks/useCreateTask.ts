@@ -6,6 +6,10 @@ import type {
   TaskDetail,
 } from "../lib/types.ts";
 
+/**
+ * タスク作成のアクションを提供するフック。
+ * createTask: タスクのみ作成、createAndDispatch: タスク作成後にClaude Codeセッションも起動する。
+ */
 export function useCreateTask() {
   const { mutate } = useSWRConfig();
 

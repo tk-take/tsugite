@@ -1,3 +1,8 @@
+/**
+ * MDファイルビューワー。
+ * TaskInfoPanelの左パネル上にオーバーレイ表示され、taskbase内のMDファイルをレンダリングする。
+ * MD内のリンクをクリックすると別のMDファイルに遷移できる。
+ */
 import { useFile } from "../../hooks/useFile";
 import { TaskContent } from "./TaskContent";
 

@@ -1,4 +1,9 @@
-"""Claude Code hooks configuration generator."""
+"""Claude Code hooks設定の生成・配置。
+
+サーバー起動時に .claude/settings.json へ hooks セクションを書き出す。
+Claude CodeがStop/Notification/UserPromptSubmitイベント時にcurl経由で
+バックエンドAPIを呼び出すための設定を管理する。
+"""
 
 import json
 import logging
@@ -7,21 +12,19 @@ from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
-# Pattern: curl -s -X POST http://localhost:<port>/hooks/<path> ... || true
+# hookコマンドのバリデーション用正規表現（localhostへのcurlのみ許可）
 _ALLOWED_COMMAND_RE = re.compile(
     r"^curl -s -X POST http://localhost:\d+/hooks/[a-z-]+ "
     r"-H 'Content-Type: application/json' "
     r"""-d '\{"session_id": "'\$SESSION_ID'"\}' \|\| true$"""
 )
 
+# セキュリティ: hookコマンドに含まれてはいけないパターン
 _SENSITIVE_PATTERNS = (".env", ".git/", "id_rsa", "id_ed25519", ".pem", ".key")
 
 
 def _validate_hook_command(command: str) -> bool:
-    """Validate that a hook command matches the allowed pattern.
-
-    Returns True if the command is safe, False otherwise.
-    """
+    """hookコマンドが許可パターンに一致するか検証する。不正ならFalse。"""
     if ".." in command:
         logger.warning("Path traversal detected in hook command: %s", command)
         return False
@@ -43,7 +46,7 @@ def _validate_hook_command(command: str) -> bool:
 
 
 def _build_hooks_config(port: int) -> dict:
-    """Build the hooks configuration dict for Claude Code."""
+    """Claude Code用のhooks設定辞書を構築する。"""
     hooks = {}
     endpoints = {
         "Stop": "stop",
@@ -71,7 +74,7 @@ def _build_hooks_config(port: int) -> dict:
 
 
 def _extract_commands_from_hooks(hooks_config: dict) -> list[str]:
-    """Extract all command strings from a hooks configuration dict."""
+    """hooks設定辞書から全コマンド文字列を抽出する。"""
     commands = []
     for event_entries in hooks_config.values():
         for entry in event_entries:
@@ -82,10 +85,10 @@ def _extract_commands_from_hooks(hooks_config: dict) -> list[str]:
 
 
 def ensure_hooks_config(project_dir: Path, port: int = 8000) -> None:
-    """Ensure .claude/settings.json has hooks configuration.
+    """.claude/settings.json にhooks設定を書き出す。
 
-    Reads existing settings.json, merges only the 'hooks' section, and writes back.
-    Other settings are preserved. Does not touch .claude/local.settings.json.
+    既存のsettings.jsonを読み込み、hooksセクションのみマージして書き戻す。
+    他の設定は保持する。.claude/local.settings.jsonには触れない。
     """
     settings_path = project_dir / ".claude" / "settings.json"
     settings_path.parent.mkdir(parents=True, exist_ok=True)

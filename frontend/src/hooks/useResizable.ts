@@ -14,6 +14,10 @@ interface UseResizableOptions {
   containerRef?: RefObject<HTMLElement | null>;
 }
 
+/**
+ * ドラッグによるパネルリサイズを実現するフック。
+ * TaskViewの左右パネル分割で使用。初期幅はコンテナの50%で計算する。
+ */
 export function useResizable({
   minWidth,
   maxWidth,

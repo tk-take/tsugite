@@ -1,4 +1,8 @@
-"""Task API endpoints."""
+"""タスクCRUD APIエンドポイント。
+
+タスクの作成・一覧取得・詳細取得・更新のルーティングを提供する。
+ビジネスロジックはTaskServiceに委譲し、Router層はHTTP入出力のみ担当。
+"""
 
 import aiosqlite
 from fastapi import APIRouter, Depends
@@ -22,6 +26,7 @@ async def create_task(
     db: aiosqlite.Connection = Depends(get_db),
     service: TaskService = Depends(get_task_service),
 ) -> TaskDetail:
+    """タスクを新規作成し、MDファイルとDBレコードを生成する。"""
     return await service.create_task(db, body)
 
 
@@ -31,6 +36,7 @@ async def list_tasks(
     db: aiosqlite.Connection = Depends(get_db),
     service: TaskService = Depends(get_task_service),
 ) -> list[TaskSummary]:
+    """タスク一覧を取得する。statusでフィルタ可能。"""
     return await service.list_tasks(db, status)
 
 
@@ -40,6 +46,7 @@ async def get_task(
     db: aiosqlite.Connection = Depends(get_db),
     service: TaskService = Depends(get_task_service),
 ) -> TaskDetail:
+    """タスク詳細を取得する。MDファイルのbodyを含む。"""
     return await service.get_task(db, task_id)
 
 
@@ -50,4 +57,5 @@ async def update_task(
     db: aiosqlite.Connection = Depends(get_db),
     service: TaskService = Depends(get_task_service),
 ) -> TaskSummary:
+    """タスクのstatus/priority/project_idを部分更新する。"""
     return await service.update_task(db, task_id, body)

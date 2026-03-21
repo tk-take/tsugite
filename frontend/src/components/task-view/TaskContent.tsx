@@ -1,3 +1,8 @@
+/**
+ * Markdownコンテンツのレンダリングコンポーネント。
+ * react-markdown + remark-gfm を使用し、GFM（テーブル・チェックリスト・取り消し線等）に対応する。
+ * .mdリンクはonLinkClickで処理し、MdViewerでのファイル遷移を実現する。
+ */
 import { useMemo } from "react";
 import type { Components } from "react-markdown";
 import ReactMarkdown from "react-markdown";

@@ -1,3 +1,7 @@
+/**
+ * グローバルプロバイダー群。
+ * SWRConfig（データフェッチ）と WebSocketProvider（リアルタイムイベント配信）をネストする。
+ */
 import {
   createContext,
   type ReactNode,
@@ -17,16 +21,19 @@ import {
 } from "./lib/constants.ts";
 import type { WsEvent } from "./lib/types.ts";
 
+/** WebSocket接続の状態 */
 export type ConnectionStatus = "connected" | "reconnecting" | "disconnected";
 type WsMessageHandler = (event: WsEvent) => void;
 
 interface WebSocketContextValue {
   status: ConnectionStatus;
+  /** メッセージハンドラを登録し、unsubscribe関数を返す */
   subscribe: (handler: WsMessageHandler) => () => void;
 }
 
 const WebSocketContext = createContext<WebSocketContextValue | null>(null);
 
+/** WebSocketContextから接続状態とsubscribeを取得するフック */
 export function useWebSocket(): WebSocketContextValue {
   const ctx = useContext(WebSocketContext);
   if (!ctx)
@@ -34,6 +41,10 @@ export function useWebSocket(): WebSocketContextValue {
   return ctx;
 }
 
+/**
+ * 単一のWebSocket /ws/events 接続を管理するプロバイダー。
+ * 切断時は指数バックオフで自動再接続を試行する（最大10回）。
+ */
 function WebSocketProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<ConnectionStatus>("disconnected");
   const wsRef = useRef<WebSocket | null>(null);
@@ -106,6 +117,7 @@ function WebSocketProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/** SWRConfig + WebSocketProvider をネストしてアプリ全体に提供するラッパー */
 export function Providers({ children }: { children: ReactNode }) {
   return (
     <SWRConfig value={{ fetcher, revalidateOnFocus: false }}>

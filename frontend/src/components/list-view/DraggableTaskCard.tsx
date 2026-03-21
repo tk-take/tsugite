@@ -1,3 +1,7 @@
+/**
+ * ドラッグ可能なタスクカード。
+ * dnd-kitのuseDraggableでTaskCardをラップし、Kanbanレーン間のドラッグ&ドロップを実現する。
+ */
 import { useDraggable } from "@dnd-kit/core";
 import type { SessionResponse, TaskSummary } from "../../lib/types.ts";
 import { TaskCard } from "./TaskCard.tsx";

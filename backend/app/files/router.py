@@ -1,4 +1,8 @@
-"""File serving endpoints."""
+"""ファイル取得APIエンドポイント。
+
+taskbase配下のファイルを相対パスで指定して内容を取得する。
+フロントエンドからタスクMDファイル等を読み取る用途。
+"""
 
 from fastapi import APIRouter, Depends, Query
 
@@ -14,5 +18,6 @@ async def get_file(
     path: str = Query(..., description="taskbase内の相対パス"),
     service: FileService = Depends(get_file_service),
 ) -> FileResponse:
+    """taskbase内の指定パスのファイル内容を返す。"""
     result = service.read_file(path)
     return FileResponse(**result)

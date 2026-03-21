@@ -1,22 +1,22 @@
-"""Pydantic models for hooks."""
+"""hooks APIのPydanticモデル。"""
 
 from pydantic import BaseModel
 
 
 class HookRequest(BaseModel):
-    """Webhook request from Claude Code hooks."""
+    """Claude Code hooksからのWebhookリクエスト（Stop/Notification/UserPromptSubmit共通）。"""
 
     session_id: str
 
 
 class TaskCreatedRequest(BaseModel):
-    """Request for task-created hook."""
+    """タスク作成完了hookのリクエスト。"""
 
     session_id: str
     task_id: str
 
 
 class HookResponse(BaseModel):
-    """Webhook response."""
+    """Webhookレスポンス。"""
 
     status: str = "ok"

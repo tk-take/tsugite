@@ -1,3 +1,8 @@
+/**
+ * サイドバー全体。
+ * in_progressタスクを「セッション中」「セッションなし」に分類して表示する。
+ * 下部にWebSocket接続状態インジケーターを表示する。
+ */
 import { useMemo } from "react";
 import { useConnection } from "../../hooks/useConnection.ts";
 import { useSessions } from "../../hooks/useSessions.ts";
@@ -14,6 +19,11 @@ interface SidebarProps {
   onCreateClick: () => void;
 }
 
+/**
+ * タスクをtmuxセッションの有無で分類する。
+ * tmuxありグループ: suspended/stoppedが上（要対応）、runningが下。
+ * tmuxなしグループ: updated_at降順。
+ */
 function classifyTasks(tasks: TaskSummary[], sessions: SessionResponse[]) {
   const latestSessionByTask = new Map<string, SessionResponse>();
   for (const session of sessions) {
@@ -60,6 +70,7 @@ const connectionLabels = {
   disconnected: { text: "未接続", color: "bg-gray-400" },
 } as const;
 
+/** タスクのカテゴリに応じて左ボーダー色を決定するための分類 */
 function getItemCategory(
   task: TaskWithSession,
   sectionCategory: "tmux" | "other",
@@ -69,6 +80,7 @@ function getItemCategory(
   return task.latestSession?.status === "running" ? "active" : "waiting";
 }
 
+/** サイドバー内のタスクセクション（「セッション中」「セッションなし」等のグループ） */
 function TaskSection({
   label,
   count,

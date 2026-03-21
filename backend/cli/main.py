@@ -1,4 +1,7 @@
-"""CLI entrypoint for tsugite."""
+"""tsugite CLIのエントリポイント。
+
+Typerアプリにサブコマンド（new, list, status, dispatch, attach, finish）を登録する。
+"""
 
 import typer
 

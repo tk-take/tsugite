@@ -1,4 +1,8 @@
-"""tmux command wrapper using asyncio.create_subprocess_exec."""
+"""tmuxコマンドラッパー（asyncio.create_subprocess_exec使用）。
+
+全てのサブプロセス呼び出しはshell=Falseで実行し、
+シェルインジェクションを防止する。
+"""
 
 import asyncio
 import re
@@ -10,15 +14,7 @@ from app.exceptions import TmuxCommandFailed
 
 
 async def _run_tmux(*args: str, check: bool = True) -> asyncio.subprocess.Process:
-    """Run a tmux command and return the completed process.
-
-    Args:
-        *args: Arguments to pass to tmux.
-        check: If True, raise TmuxCommandFailed on non-zero exit code.
-
-    Returns:
-        The completed process.
-    """
+    """tmuxコマンドを非同期で実行する。check=Trueの場合、失敗時にTmuxCommandFailedを発生させる。"""
     proc = await asyncio.create_subprocess_exec(
         "tmux",
         *args,
@@ -35,7 +31,7 @@ async def _run_tmux(*args: str, check: bool = True) -> asyncio.subprocess.Proces
 
 
 async def is_available() -> bool:
-    """Check if tmux is available by running `tmux -V`."""
+    """tmuxが利用可能か `tmux -V` で確認する。未インストール時はFalse。"""
     try:
         proc = await asyncio.create_subprocess_exec(
             "tmux",
@@ -55,13 +51,9 @@ async def new_session(
     working_dir: Path | None = None,
     claude_session_id: str | None = None,
 ) -> None:
-    """Create a new detached tmux session.
+    """デタッチ状態でtmuxセッションを作成し、Claude Codeを起動する。
 
-    Args:
-        name: Session name.
-        env: Environment variables to set via -e flags.
-        working_dir: Working directory for the session.
-        claude_session_id: If provided, pass --session-id to Claude Code.
+    Claude Code終了後にtmuxセッションも自動killするコマンドを設定する。
     """
     args = ["new-session", "-d", "-s", name]
     if working_dir is not None:
@@ -82,7 +74,7 @@ async def new_session_with_resume(
     env: dict[str, str] | None = None,
     working_dir: Path | None = None,
 ) -> None:
-    """Create a new detached tmux session that resumes a Claude Code session."""
+    """既存のClaude Codeセッションを --resume で再開するtmuxセッションを作成する。"""
     args = ["new-session", "-d", "-s", name]
     if working_dir is not None:
         args.extend(["-c", str(working_dir)])
@@ -97,34 +89,20 @@ async def new_session_with_resume(
 
 
 async def set_environment(name: str, key: str, value: str) -> None:
-    """Set an environment variable in a tmux session.
-
-    Args:
-        name: Target session name.
-        key: Environment variable name.
-        value: Environment variable value.
-    """
+    """tmuxセッションの環境変数を動的に更新する。タスク作成セッションのメタデータ変更用。"""
     await _run_tmux("set-environment", "-t", name, key, value)
 
 
 async def send_keys(name: str, keys: str) -> None:
-    """Send keys to a tmux session.
-
-    Args:
-        name: Target session name.
-        keys: Keys to send.
-    """
+    """tmuxセッションにキーを送信する（Enter付き）。"""
     await _run_tmux("send-keys", "-t", name, keys, "Enter")
 
 
 async def send_text_via_buffer(name: str, text: str) -> None:
-    """Send text to a tmux session via load-buffer + paste-buffer.
+    """一時ファイル経由でtmuxにテキストを送信する（load-buffer + paste-buffer）。
 
-    This avoids shell escaping issues with long or complex text.
-
-    Args:
-        name: Target session name.
-        text: Text to send.
+    長大テキストやエスケープが必要な文字の問題を回避するため、
+    send-keysではなくバッファ経由で送信する。
     """
     tmp_path: str | None = None
     try:
@@ -147,72 +125,38 @@ async def send_text_via_buffer(name: str, text: str) -> None:
 
 
 async def has_session(name: str) -> bool:
-    """Check if a tmux session exists.
-
-    Returns bool instead of raising an exception.
-
-    Args:
-        name: Session name to check.
-
-    Returns:
-        True if the session exists, False otherwise.
-    """
+    """tmuxセッションの存在確認。例外を投げずboolを返す。"""
     proc = await _run_tmux("has-session", "-t", name, check=False)
     return proc.returncode == 0
 
 
 async def kill_session(name: str) -> None:
-    """Kill a tmux session.
-
-    Args:
-        name: Session name to kill.
-    """
+    """tmuxセッションを強制終了する。"""
     await _run_tmux("kill-session", "-t", name)
 
 
 async def send_keys_literal(name: str, text: str) -> None:
-    """Send literal text to a tmux session (no key name interpretation).
-
-    Args:
-        name: Target session name.
-        text: Literal text to send.
-    """
+    """リテラルテキストを送信する（-lフラグでキー名解釈を無効化）。"""
     await _run_tmux("send-keys", "-t", name, "-l", text)
 
 
 async def send_keys_enter(name: str) -> None:
-    """Send Enter key to a tmux session.
-
-    Args:
-        name: Target session name.
-    """
+    """Enterキーを送信する。"""
     await _run_tmux("send-keys", "-t", name, "Enter")
 
 
 async def pipe_pane(name: str, command: str) -> None:
-    """Start pipe-pane for a tmux session.
-
-    Args:
-        name: Target session name.
-        command: Shell command to pipe output to.
-    """
+    """tmuxのpipe-paneを開始する。出力を指定コマンド（通常はFIFO）にリダイレクト。"""
     await _run_tmux("pipe-pane", "-t", name, command)
 
 
 async def pipe_pane_stop(name: str) -> None:
-    """Stop pipe-pane for a tmux session."""
+    """tmuxのpipe-paneを停止する。"""
     await _run_tmux("pipe-pane", "-t", name, "")
 
 
 async def capture_pane(name: str) -> bytes:
-    """Capture pane content including scrollback (max 1000 lines) with ANSI escapes.
-
-    Args:
-        name: Target session name.
-
-    Returns:
-        Raw bytes of the captured pane content.
-    """
+    """ペーン内容をスクロールバック含めてキャプチャする（最大1000行、ANSIエスケープ付き）。"""
     proc = await _run_tmux("capture-pane", "-t", name, "-p", "-e", "-S", "-1000")
     stdout = await proc.stdout.read() if proc.stdout else b""
     return stdout
@@ -221,18 +165,10 @@ async def capture_pane(name: str) -> bytes:
 async def wait_for_ready(
     name: str, timeout: float = 30.0, interval: float = 0.5
 ) -> None:
-    """Wait until Claude Code is ready for input in the tmux session.
+    """Claude Codeの入力プロンプト（>）が表示されるまでポーリングで待機する。
 
-    Polls capture_pane output for the '>' prompt that Claude Code displays
-    when it is ready for input.
-
-    Args:
-        name: Target session name.
-        timeout: Maximum seconds to wait before raising TmuxCommandFailed.
-        interval: Seconds between polls.
-
-    Raises:
-        TmuxCommandFailed: If Claude Code does not become ready within timeout.
+    capture-paneの出力からANSIエスケープを除去し、プロンプトパターンを検出する。
+    タイムアウト時はTmuxCommandFailedを発生させる。
     """
     _ANSI_ESCAPE = re.compile(rb"\x1b\[[0-9;]*[a-zA-Z]")
     _READY_PATTERN = re.compile(rb"(?:>|\xe2\x9d\xaf).*$", re.MULTILINE)
@@ -250,22 +186,12 @@ async def wait_for_ready(
 
 
 async def resize_window(name: str, cols: int, rows: int) -> None:
-    """Resize tmux window.
-
-    Args:
-        name: Target session name.
-        cols: Number of columns.
-        rows: Number of rows.
-    """
+    """tmuxウィンドウをリサイズする。"""
     await _run_tmux("resize-window", "-t", name, "-x", str(cols), "-y", str(rows))
 
 
 async def list_sessions() -> list[str]:
-    """List all tmux session names.
-
-    Returns:
-        List of session names.
-    """
+    """全tmuxセッション名を一覧取得する。"""
     proc = await _run_tmux("list-sessions", "-F", "#{session_name}")
     stdout = await proc.stdout.read() if proc.stdout else b""
     output = stdout.decode().strip()

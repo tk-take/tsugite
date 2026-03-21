@@ -1,4 +1,8 @@
-"""task dispatch command."""
+"""タスクディスパッチコマンド。
+
+タスクに対してClaude Codeセッションを起動する。
+タスクIDが省略された場合はfzfでインタラクティブに選択する。
+"""
 
 import shutil
 import subprocess
@@ -9,7 +13,7 @@ from cli import api_client
 
 
 def _select_with_fzf(tasks: list[dict]) -> str:
-    """Use fzf to interactively select a task. Falls back to numbered prompt."""
+    """fzfでタスクをインタラクティブ選択する。fzf未インストール時は番号選択にフォールバック。"""
     lines = [f"{t['id']}  {t['title']}" for t in tasks]
     input_text = "\n".join(lines)
 
@@ -24,9 +28,10 @@ def _select_with_fzf(tasks: list[dict]) -> str:
             typer.echo("Selection cancelled.")
             raise typer.Exit()
         selected = result.stdout.strip()
+        # fzfの出力行の先頭がタスクID
         return selected.split()[0]
 
-    # Fallback: numbered prompt
+    # フォールバック: 番号入力で選択
     typer.echo("Select a task:")
     for i, line in enumerate(lines, 1):
         typer.echo(f"  {i}) {line}")
@@ -44,7 +49,9 @@ def _select_with_fzf(tasks: list[dict]) -> str:
 def dispatch(
     task_id: str = typer.Argument(None, help="タスクID（省略時はfzfで選択）"),
 ) -> None:
+    """タスクをディスパッチし、tmux上でClaude Codeセッションを起動する。"""
     if task_id is None:
+        # ディスパッチ可能なステータス（todo, in_progress）のタスクを取得
         tasks = api_client.get_tasks(status="todo") + api_client.get_tasks(
             status="in_progress"
         )

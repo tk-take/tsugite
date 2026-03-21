@@ -1,3 +1,7 @@
+/**
+ * Kanbanボードの1カラム（レーン）。
+ * dnd-kitのuseDroppableでドロップ先として機能し、タスクを優先度→プロジェクト順でソート表示する。
+ */
 import { useDroppable } from "@dnd-kit/core";
 import { useMemo } from "react";
 import type {
@@ -7,6 +11,7 @@ import type {
 } from "../../lib/types.ts";
 import { DraggableTaskCard } from "./DraggableTaskCard.tsx";
 
+/** ソート用の優先度重み（小さいほど上に表示） */
 const PRIORITY_WEIGHT: Record<TaskPriority, number> = {
   high: 0,
   medium: 1,

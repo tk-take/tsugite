@@ -1,4 +1,8 @@
-"""WebSocket handler for EventBus event streaming."""
+"""WebSocket /ws/events ハンドラ。
+
+EventBusのイベントをフロントエンドにリアルタイム配信する。
+接続時にキューを購読し、切断時に購読解除する。
+"""
 
 import json
 import logging
@@ -11,7 +15,7 @@ logger = logging.getLogger(__name__)
 
 
 async def events_ws_handler(websocket: WebSocket) -> None:
-    """Handle WebSocket connection for event streaming."""
+    """EventBusからイベントを受け取り、JSON形式でWebSocketに送信する。"""
     await websocket.accept()
     queue = event_bus.subscribe()
 

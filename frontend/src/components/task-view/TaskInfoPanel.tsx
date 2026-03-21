@@ -1,3 +1,8 @@
+/**
+ * タスク詳細の左パネル。
+ * タスクのメタ情報（ID・ステータス・優先度・タグ）、WaitingPrompt、
+ * Dispatch/Resumeボタン、「タスク内容」「セッション履歴」タブを表示する。
+ */
 import { useCallback, useState } from "react";
 import { useSWRConfig } from "swr";
 import { useTask } from "../../hooks/useTask.ts";
@@ -13,6 +18,7 @@ import { WaitingPrompt } from "./WaitingPrompt.tsx";
 
 type InfoTab = "content" | "sessions";
 
+/** エラーメッセージ用のトースト通知（3秒で自動消去） */
 function Toast({ message, onClose }: { message: string; onClose: () => void }) {
   return (
     <div className="fixed top-4 right-4 bg-bg-card border border-border shadow-lg rounded px-4 py-3 text-sm text-waiting z-50">

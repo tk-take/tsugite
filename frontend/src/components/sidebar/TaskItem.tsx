@@ -1,6 +1,12 @@
+/**
+ * サイドバーのタスク項目。
+ * タイトル + StatusBadge + 最新セッション名を表示する。
+ * 選択状態ではカテゴリに応じた左ボーダー色（waiting=オレンジ, active=グリーン, other=アクセント）を表示する。
+ */
 import type { SessionResponse, TaskSummary } from "../../lib/types.ts";
 import { StatusBadge } from "../ui/StatusBadge.tsx";
 
+/** タスクに最新セッション情報を付与した型 */
 export interface TaskWithSession extends TaskSummary {
   latestSession?: SessionResponse;
 }
@@ -12,6 +18,7 @@ interface TaskItemProps {
   onClick: () => void;
 }
 
+/** カテゴリに応じた左ボーダー色のマッピング */
 const borderColors: Record<string, string> = {
   waiting: "border-l-waiting",
   active: "border-l-active",

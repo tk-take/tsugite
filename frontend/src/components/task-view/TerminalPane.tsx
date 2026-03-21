@@ -1,3 +1,8 @@
+/**
+ * ターミナルペイン。
+ * アクティブなセッション（running/suspended/stopped）がある場合はxterm.jsターミナルを表示し、
+ * ない場合はTerminalPlaceholderを表示する。macOS風のタイトルバー付き。
+ */
 import "@xterm/xterm/css/xterm.css";
 
 import { useRef } from "react";
@@ -5,6 +10,7 @@ import { useTerminal } from "../../hooks/useTerminal.ts";
 import type { SessionResponse } from "../../lib/types.ts";
 import { TerminalPlaceholder } from "./TerminalPlaceholder.tsx";
 
+/** ターミナル接続対象となるセッションステータス */
 const ACTIVE_STATUSES = new Set(["running", "suspended", "stopped"]);
 
 interface TerminalPaneProps {

@@ -1,4 +1,7 @@
-"""task new command."""
+"""タスク新規作成コマンド。
+
+バックエンドAPIを呼び出して新しいタスクを作成する。
+"""
 
 import typer
 
@@ -11,5 +14,6 @@ def new(
     priority: str = typer.Option("medium", help="優先度 (low/medium/high)"),
     tags: list[str] = typer.Option([], help="タグ"),
 ) -> None:
+    """新しいタスクを作成する。"""
     result = api_client.post_task(title, body, priority, tags)
     typer.echo(f"Created: {result['id']} - {result['title']}")

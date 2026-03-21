@@ -1,3 +1,8 @@
+/**
+ * 手動入力モードのタスク作成フォーム。
+ * タイトル・優先度・プロジェクト・タグ・各セクション（概要/目的/作業内容/成果物/備考）を入力し、
+ * 「作成のみ」または「作成+セッション起動」で送信する。
+ */
 import { useState } from "react";
 import { useCreateTask } from "../../hooks/useCreateTask.ts";
 import { useProjects } from "../../hooks/useProjects.ts";
@@ -39,6 +44,7 @@ export function DetailCreate({
       .filter((t) => t.length > 0);
   }
 
+  /** 各セクションフィールドをMarkdown形式のbodyに組み立てる */
   function buildBody(): string {
     const sections: string[] = [];
     if (overview.trim()) {
@@ -243,6 +249,7 @@ export function DetailCreate({
   );
 }
 
+/** タスク内容の各セクション（概要・目的など）の入力フィールド */
 function SectionField({
   label,
   placeholder,

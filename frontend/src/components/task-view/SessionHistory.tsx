@@ -1,3 +1,7 @@
+/**
+ * セッション履歴リスト。
+ * タスクに紐づくClaude Codeセッションの一覧を表示し、終了・再開の操作を提供する。
+ */
 import { useState } from "react";
 import { useSWRConfig } from "swr";
 import { useTaskSessions } from "../../hooks/useTaskSessions.ts";
@@ -5,6 +9,7 @@ import { api } from "../../lib/api.ts";
 import type { SessionResponse } from "../../lib/types.ts";
 import { StatusBadge } from "../ui/StatusBadge.tsx";
 
+/** 日付文字列を「MM/DD HH:mm」形式にフォーマット */
 function formatDate(dateStr: string): string {
   const d = new Date(dateStr);
   return d.toLocaleString("ja-JP", {
@@ -15,6 +20,7 @@ function formatDate(dateStr: string): string {
   });
 }
 
+/** 個別セッションの表示行。tmux名・ステータス・開始日時・終了/再開ボタンを表示 */
 function SessionItem({
   session,
   onFinish,

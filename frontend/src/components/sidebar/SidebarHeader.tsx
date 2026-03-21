@@ -1,3 +1,8 @@
+/**
+ * サイドバーのヘッダー部分。
+ * アプリロゴ + 新規作成(+)ボタン + タスク/一覧タブ切り替えを提供する。
+ */
+
 interface SidebarHeaderProps {
   sidebarTab: "tasks" | "list";
   onTabChange: (tab: "tasks" | "list") => void;

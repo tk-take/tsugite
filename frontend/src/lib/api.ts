@@ -1,5 +1,11 @@
+/**
+ * REST APIクライアント。
+ * Viteプロキシ経由でバックエンド（localhost:8000）にアクセスするため、BASE_URLは空文字。
+ */
+
 const BASE_URL = "";
 
+/** APIエラーレスポンスをラップする例外クラス */
 export class ApiError extends Error {
   status: number;
   body: { error: string; message: string };
@@ -39,4 +45,5 @@ async function patch<T>(path: string, body: unknown): Promise<T> {
 
 export const api = { get, post, patch };
 
+/** SWRのデフォルトfetcherとして使用するGETラッパー */
 export const fetcher = <T>(url: string): Promise<T> => api.get<T>(url);

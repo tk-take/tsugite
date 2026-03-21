@@ -1,4 +1,9 @@
-"""Session business logic."""
+"""セッションのビジネスロジック。
+
+dispatch（新規セッション起動）、resume（再開）、finish（終了）、
+タスク作成セッション、tmux生存確認・自動修復などを提供する。
+RepositoryとGateway（tmux）を組み合わせてワークフローを実現する。
+"""
 
 import asyncio
 import logging
@@ -30,14 +35,14 @@ from app.tasks.service import TaskService
 
 logger = logging.getLogger(__name__)
 
-_task_service = TaskService()
+_task_service = TaskService()  # タスクサービスのインスタンス（直接import利用）
 
 
 async def dispatch(db: aiosqlite.Connection, task_id: str) -> SessionResponse:
-    """Dispatch a new session for the given task.
+    """タスクに対して新規セッションをdispatchする。
 
-    Creates a tmux session, starts Claude Code with a pre-generated session ID
-    (via --session-id flag), and sends the task MD content as the initial prompt.
+    tmuxセッションを作成し、Claude Codeを--session-id付きで起動し、
+    タスクMDの内容を初回プロンプトとして送信する。
     """
     # 1. Get task (raises TaskNotFound if missing)
     task = await _task_service.get_task(db, task_id)
@@ -110,7 +115,7 @@ async def dispatch(db: aiosqlite.Connection, task_id: str) -> SessionResponse:
 
 
 async def resume(db: aiosqlite.Connection, session_id: str) -> SessionResponse:
-    """Resume a Claude Code session by reactivating the existing session record."""
+    """既存セッションのClaude Code会話コンテキストを引き継いで再開する。"""
     # 1. Get source session
     source_session = await session_repository.get_by_id(db, session_id)
     if source_session is None:
@@ -166,10 +171,10 @@ async def resume(db: aiosqlite.Connection, session_id: str) -> SessionResponse:
 
 
 async def finish_session(db: aiosqlite.Connection, session_id: str) -> SessionResponse:
-    """Manually finish a session.
+    """セッションを手動終了する。
 
-    Kills the tmux session if alive, updates DB status to finished.
-    If already finished, returns as-is. Does not change tasks.status.
+    tmuxセッションが生存していれば kill し、DBをfinishedに更新する。
+    既にfinishedの場合はそのまま返す。tasks.statusは変更しない。
     """
     session = await session_repository.get_by_id(db, session_id)
     if session is None:
@@ -198,7 +203,7 @@ async def finish_session(db: aiosqlite.Connection, session_id: str) -> SessionRe
 
 
 async def get_session(db: aiosqlite.Connection, session_id: str) -> SessionResponse:
-    """Get a session by ID with tmux alive check."""
+    """IDでセッションを取得する。tmux生存確認と自動修復を含む。"""
     session = await session_repository.get_by_id(db, session_id)
     if session is None:
         raise SessionNotFound(session_id)
@@ -208,7 +213,7 @@ async def get_session(db: aiosqlite.Connection, session_id: str) -> SessionRespo
 async def list_sessions(
     db: aiosqlite.Connection, status: str | None = None
 ) -> list[SessionResponse]:
-    """List all sessions with tmux alive checks."""
+    """全セッション一覧を取得する。各セッションのtmux生存確認付き。"""
     sessions = await session_repository.get_all(db, status=status)
     return [await _check_tmux_alive(db, s) for s in sessions]
 
@@ -216,7 +221,7 @@ async def list_sessions(
 async def list_sessions_by_task(
     db: aiosqlite.Connection, task_id: str
 ) -> list[SessionResponse]:
-    """List all sessions for a task with tmux alive checks."""
+    """タスクに紐づく全セッションを取得する。tmux生存確認付き。"""
     # Verify task exists (raises TaskNotFound if not)
     await _task_service.get_task(db, task_id)
     sessions = await session_repository.get_by_task_id(db, task_id)
@@ -224,10 +229,10 @@ async def list_sessions_by_task(
 
 
 async def _check_tmux_alive(db: aiosqlite.Connection, session: dict) -> SessionResponse:
-    """Check if the tmux session is alive and repair if lost.
+    """tmuxセッションの生存確認と消失時の自動修復を行う。
 
-    For finished sessions, tmux_alive is always False without checking.
-    For running/suspended sessions, checks tmux and repairs if lost.
+    finishedセッションはチェック不要（tmux_alive=False固定）。
+    running/suspended/stoppedでtmux消失時はfinishedに自動修復する。
     """
     if session["status"] in (
         SessionStatus.running.value,
@@ -247,9 +252,9 @@ async def _check_tmux_alive(db: aiosqlite.Connection, session: dict) -> SessionR
 
 
 async def _repair_lost_session(db: aiosqlite.Connection, session: dict) -> None:
-    """Repair a session whose tmux session has been lost.
+    """tmuxセッション消失時の自動修復。sessions.statusのみfinishedに更新する。
 
-    Updates sessions.status to finished but does NOT change tasks.status.
+    tasks.statusは変更しない（タスク状態はユーザーが手動管理するため）。
     """
     now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%S")
     await session_repository.update_status(db, session["id"], "finished", ended_at=now)
@@ -263,7 +268,7 @@ async def _repair_lost_session(db: aiosqlite.Connection, session: dict) -> None:
 async def get_active_task_creation_session(
     db: aiosqlite.Connection,
 ) -> SessionResponse | None:
-    """Get an active task creation session if one exists."""
+    """アクティブなタスク作成セッションがあれば返す。tmux消失時はNone。"""
     session = await session_repository.get_active_task_creation_session(db)
     if session is None:
         return None
@@ -277,9 +282,9 @@ async def get_active_task_creation_session(
 async def create_task_session(
     db: aiosqlite.Connection, request: CreateTaskSessionRequest
 ) -> SessionResponse:
-    """Create a task creation session (task_id=NULL).
+    """タスク作成専用セッションを起動する（task_id=NULL）。
 
-    Starts a Claude Code session with /project:task-creator skill.
+    Claude Codeに/project:task-creatorスキルを付与してAI対話でタスクを作成する。
     """
     # 1. Check tmux availability
     if not await tmux_gateway.is_available():
@@ -335,7 +340,7 @@ async def create_task_session(
 
 
 async def _deliver_task_creator_prompt(tmux_name: str, initial_prompt: str) -> None:
-    """Background task: wait for Claude Code readiness, then send prompt."""
+    """バックグラウンドタスク: Claude Codeの準備完了を待ってプロンプトを送信する。"""
     try:
         await tmux_gateway.wait_for_ready(tmux_name)
 
@@ -357,7 +362,7 @@ async def _deliver_task_creator_prompt(tmux_name: str, initial_prompt: str) -> N
 async def update_meta(
     db: aiosqlite.Connection, session_id: str, request: UpdateMetaRequest
 ) -> dict:
-    """Update session metadata (priority/project) via tmux environment variables."""
+    """tmux環境変数経由でセッションのメタデータ（優先度・プロジェクト）を更新する。"""
     session = await session_repository.get_by_id(db, session_id)
     if session is None:
         raise SessionNotFound(session_id)

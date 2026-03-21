@@ -1,4 +1,8 @@
-"""WebSocket endpoint for terminal I/O relay."""
+"""ターミナルI/O中継用WebSocketエンドポイント。
+
+xterm.js（ブラウザ）とtmuxセッション間の入出力をWebSocket経由で双方向に中継する。
+接続時にDB/tmux生存確認 → スクロールバック送信 → メッセージループの順で処理する。
+"""
 
 import json
 import logging
@@ -23,11 +27,11 @@ async def terminal_websocket(
     session_id: str,
     db: aiosqlite.Connection = Depends(get_db),
 ) -> None:
-    """Relay terminal I/O between xterm.js and tmux via WebSocket."""
-    # 1. Accept the WebSocket connection first
+    """xterm.jsとtmux間のターミナルI/OをWebSocketで中継する。"""
+    # 1. WebSocket接続を受け入れる（FastAPIではaccept前にcloseできないため先にaccept）
     await websocket.accept()
 
-    # 2. Look up the session in DB
+    # 2. DBからセッション情報を取得
     session = await session_repository.get_by_id(db, session_id)
     if not session:
         await websocket.close(code=4404, reason="session not found")
@@ -35,9 +39,9 @@ async def terminal_websocket(
 
     tmux_name = session["tmux_name"]
 
-    # 3. Check tmux session is alive
+    # 3. tmuxセッションの生存確認
     if not await tmux_gateway.has_session(tmux_name):
-        # tmux gone — repair DB status
+        # tmux消失 → DBステータスをfinishedに自動修復
         await session_repository.update_status(db, session_id, "finished")
         await event_bus.publish(
             SessionStatusChanged(
@@ -49,7 +53,7 @@ async def terminal_websocket(
         await websocket.close(code=4410, reason="tmux session lost")
         return
 
-    # 4. Get or create relay
+    # 4. relay取得（既存）または新規作成
     manager: TerminalRelayManager = websocket.app.state.terminal_relay_manager
     try:
         relay = await manager.get_or_create(tmux_name)
@@ -58,7 +62,7 @@ async def terminal_websocket(
         await websocket.close(code=4500, reason="pipe-pane failed")
         return
 
-    # 5. Send scrollback
+    # 5. スクロールバックバッファを送信（接続直後の画面復元用）
     try:
         scrollback = await relay.capture_scrollback()
         if scrollback:
@@ -66,12 +70,12 @@ async def terminal_websocket(
     except Exception:
         logger.warning("Failed to capture scrollback for %s", tmux_name)
 
-    # 6. Register client
+    # 6. クライアント登録
     relay.add_client(websocket)
     logger.info("Client added for %s (total: %d)", tmux_name, len(relay._clients))
 
     try:
-        # 7. Message loop
+        # 7. メッセージループ: クライアントからのinput/resizeを処理
         while True:
             message = await websocket.receive_text()
             try:
@@ -96,7 +100,7 @@ async def terminal_websocket(
     except (WebSocketDisconnect, RuntimeError):
         logger.info("WebSocket disconnected for %s", tmux_name)
     finally:
-        # 8. Cleanup
+        # 8. クリーンアップ: クライアント解除、最後のクライアントならrelay停止
         relay.remove_client(websocket)
         logger.info(
             "Client removed for %s (remaining: %d)", tmux_name, len(relay._clients)

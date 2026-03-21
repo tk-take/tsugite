@@ -1,4 +1,8 @@
-"""Project service - reads project list from _projects.md."""
+"""プロジェクトサービス: _projects.mdからプロジェクト一覧を読み取る。
+
+プロジェクトはDBテーブルではなくYAMLファイルで管理する。
+頻繁に変わるものではなく数も少ないため、ファイルベースで十分。
+"""
 
 from pathlib import Path
 
@@ -8,10 +12,7 @@ from app.config import TASKBASE_DIR
 
 
 def list_projects() -> list[dict]:
-    """Read project list from _projects.md.
-
-    Returns empty list if file doesn't exist.
-    """
+    """_projects.mdからプロジェクト一覧を読み取る。ファイル不在時は空リスト。"""
     projects_file = Path(TASKBASE_DIR) / "projects" / "_projects.md"
     if not projects_file.exists():
         return []
@@ -25,10 +26,10 @@ def list_projects() -> list[dict]:
 
 
 def get_project_ids() -> set[str]:
-    """Get set of valid project IDs."""
+    """有効なプロジェクトIDの集合を返す。"""
     return {p["id"] for p in list_projects()}
 
 
 def validate_project_id(project_id: str) -> bool:
-    """Check if a project ID exists in _projects.md."""
+    """指定されたプロジェクトIDが_projects.mdに存在するか検証する。"""
     return project_id in get_project_ids()

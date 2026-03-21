@@ -1,3 +1,10 @@
+"""インプロセス非同期イベントバス。
+
+asyncio.Queueベースの Pub/Sub 機構を提供する。
+hooks routerがイベントを発行し、WebSocket /ws/events がフロントエンドに配信する。
+外部依存（Redis等）は不要。
+"""
+
 import asyncio
 import logging
 from dataclasses import dataclass, field
@@ -8,7 +15,7 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class Event:
-    """Base event class."""
+    """イベント基底クラス。"""
 
     type: str
 
@@ -18,7 +25,7 @@ class Event:
 
 @dataclass
 class SessionStatusChanged(Event):
-    """Fired when a session's status changes via hooks."""
+    """セッションのステータスが変更された際に発火するイベント。"""
 
     type: str = field(default="session_status_changed", init=False)
     session_id: str = ""
@@ -38,7 +45,7 @@ class SessionStatusChanged(Event):
 
 @dataclass
 class TaskCreated(Event):
-    """Fired when a task is created via a task creation session."""
+    """タスク作成セッション経由でタスクが作成された際に発火するイベント。"""
 
     type: str = field(default="task_created", init=False)
     task_id: str = ""
@@ -55,20 +62,20 @@ class TaskCreated(Event):
 
 
 class EventBus:
-    """In-process async event bus using asyncio.Queue."""
+    """asyncio.Queueを使ったインプロセス非同期イベントバス。"""
 
     def __init__(self) -> None:
         self._subscribers: list[asyncio.Queue[Event]] = []
 
     def subscribe(self) -> asyncio.Queue[Event]:
-        """Add a subscriber and return its queue."""
+        """購読者を追加し、専用のキューを返す。"""
         queue: asyncio.Queue[Event] = asyncio.Queue()
         self._subscribers.append(queue)
         logger.debug("EventBus: subscriber added (total: %d)", len(self._subscribers))
         return queue
 
     def unsubscribe(self, queue: asyncio.Queue[Event]) -> None:
-        """Remove a subscriber."""
+        """購読者を解除する。"""
         try:
             self._subscribers.remove(queue)
             logger.debug(
@@ -78,7 +85,7 @@ class EventBus:
             pass
 
     async def publish(self, event: Event) -> None:
-        """Publish an event to all subscribers."""
+        """全購読者にイベントを配信する。キュー満杯時はドロップしてWARNINGログ。"""
         logger.info(
             "EventBus: publishing %s (subscribers: %d)",
             event.type,
@@ -91,5 +98,5 @@ class EventBus:
                 logger.warning("EventBus: subscriber queue full, dropping event")
 
 
-# Module-level singleton
+# モジュールレベルシングルトン（FastAPI lifespanでのセットアップ不要）
 event_bus = EventBus()

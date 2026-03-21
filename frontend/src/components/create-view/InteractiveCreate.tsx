@@ -1,3 +1,8 @@
+/**
+ * AI対話モードのタスク作成コンポーネント。
+ * Phase 1: ユーザーがテキストを入力 → Phase 2: Claude Codeセッションを起動しxtermで対話。
+ * AIがタスクを作成するとWebSocketイベント(task_created)を受信し、完了オーバーレイを表示する。
+ */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSWRConfig } from "swr";
 import { useProjects } from "../../hooks/useProjects.ts";
@@ -17,6 +22,7 @@ interface InteractiveCreateProps {
   onSessionChange: (session: SessionResponse | null) => void;
 }
 
+/** input: テキスト入力フェーズ、session: AI対話フェーズ */
 type Phase = "input" | "session";
 
 export function InteractiveCreate({

@@ -1,3 +1,9 @@
+"""FastAPIアプリケーション定義。
+
+lifespan でDB初期化・hooks設定・TerminalRelayManagerの管理を行い、
+各ドメインのRouterを登録する。
+"""
+
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -24,6 +30,11 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    """アプリケーションのライフサイクル管理。
+
+    起動時: DB初期化 → hooks設定書き出し → TerminalRelayManager生成
+    終了時: 全Relayのクリーンアップ
+    """
     await init_db()
     try:
         ensure_hooks_config(TASKBASE_DIR)
@@ -59,9 +70,11 @@ app.include_router(terminal_router)
 
 @app.websocket("/ws/events")
 async def ws_events(websocket: WebSocket) -> None:
+    """EventBusイベントをフロントエンドに配信するWebSocketエンドポイント。"""
     await events_ws_handler(websocket)
 
 
 @app.get("/health")
 async def health() -> dict[str, str]:
+    """ヘルスチェック用エンドポイント。"""
     return {"status": "ok"}

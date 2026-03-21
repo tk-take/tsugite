@@ -1,4 +1,9 @@
-"""Hooks API endpoints for Claude Code integration."""
+"""Claude Code hooks連携APIエンドポイント。
+
+Claude Codeの各イベント（Stop/Notification/UserPromptSubmit）を受信し、
+セッションのステータス遷移・macOS通知・EventBus発行を行う。
+service層を設けず、既存のrepositoryとnotifierを直接呼ぶ薄いRouter。
+"""
 
 import logging
 from datetime import UTC, datetime
@@ -24,6 +29,7 @@ async def _process_hook(
     new_status: str,
     notify: bool = False,
 ) -> HookResponse:
+    """hookの共通処理。ステータス遷移・通知・イベント発行を行う。冪等性を保証。"""
     session = await session_repository.get_by_id(db, session_id)
     if session is None:
         logger.warning("Hook received for unknown session: %s", session_id)
@@ -64,6 +70,7 @@ async def hook_stop(
     body: HookRequest,
     db: aiosqlite.Connection = Depends(get_db),
 ) -> HookResponse:
+    """Claude Code Stopイベント: セッションをstoppedに遷移し、通知を送信する。"""
     return await _process_hook(db, body.session_id, "stopped", notify=True)
 
 
@@ -72,6 +79,7 @@ async def hook_notification(
     body: HookRequest,
     db: aiosqlite.Connection = Depends(get_db),
 ) -> HookResponse:
+    """Notificationイベント: セッションをsuspendedに遷移し、通知を送信する。"""
     return await _process_hook(db, body.session_id, "suspended", notify=True)
 
 
@@ -80,6 +88,7 @@ async def hook_user_prompt_submit(
     body: HookRequest,
     db: aiosqlite.Connection = Depends(get_db),
 ) -> HookResponse:
+    """UserPromptSubmitイベント: セッションをrunningに遷移する（通知なし）。"""
     return await _process_hook(db, body.session_id, "running")
 
 
@@ -88,23 +97,23 @@ async def hook_task_created(
     body: TaskCreatedRequest,
     db: aiosqlite.Connection = Depends(get_db),
 ) -> HookResponse:
-    """Handle task creation completion from Claude Code session."""
-    # 1. Verify session exists
+    """タスク作成完了hook: セッションにtask_idを紐付け、task_createdイベントを発火する。"""
+    # 1. セッション存在確認
     session = await session_repository.get_by_id(db, body.session_id)
     if session is None:
         logger.warning("task-created hook: unknown session %s", body.session_id)
         return HookResponse(status="ok")
 
-    # 2. Verify task exists
+    # 2. タスク存在確認
     task = await task_repository.get_by_id(db, body.task_id)
     if task is None:
         logger.warning("task-created hook: unknown task %s", body.task_id)
         return HookResponse(status="error")
 
-    # 3. Update session's task_id
+    # 3. セッションにtask_idを紐付け
     await session_repository.update_task_id(db, body.session_id, body.task_id)
 
-    # 4. Publish task_created event
+    # 4. task_createdイベントを発火
     await event_bus.publish(
         TaskCreated(
             task_id=body.task_id,

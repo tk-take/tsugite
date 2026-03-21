@@ -1,4 +1,8 @@
-"""SQLite repository for the sessions table."""
+"""sessionsテーブルのSQLiteリポジトリ。
+
+セッションのCRUD操作をモジュールレベル関数として提供する。
+状態を持たず、db接続は呼び出し元から引数で受け取る。
+"""
 
 import aiosqlite
 
@@ -11,7 +15,7 @@ async def insert(
     status: str,
     claude_session_id: str | None = None,
 ) -> dict:
-    """Insert a new session and return it as a dict."""
+    """新規セッションを挿入し、挿入結果をdictで返す。"""
     await db.execute(
         """
         INSERT INTO sessions
@@ -25,7 +29,7 @@ async def insert(
 
 
 async def get_by_id(db: aiosqlite.Connection, id: str) -> dict | None:
-    """Get a single session by ID. Returns None if not found."""
+    """IDでセッションを1件取得する。存在しなければNone。"""
     cursor = await db.execute("SELECT * FROM sessions WHERE id = ?", (id,))
     row = await cursor.fetchone()
     if row is None:
@@ -34,7 +38,7 @@ async def get_by_id(db: aiosqlite.Connection, id: str) -> dict | None:
 
 
 async def get_all(db: aiosqlite.Connection, status: str | None = None) -> list[dict]:
-    """Get all sessions, optionally filtered by status."""
+    """全セッションを取得する。statusで任意フィルタ可能。"""
     if status:
         cursor = await db.execute(
             "SELECT * FROM sessions WHERE status = ? ORDER BY started_at DESC",
@@ -47,7 +51,7 @@ async def get_all(db: aiosqlite.Connection, status: str | None = None) -> list[d
 
 
 async def get_by_task_id(db: aiosqlite.Connection, task_id: str) -> list[dict]:
-    """Get all sessions for a task, ordered by started_at DESC."""
+    """タスクに紐づく全セッションを取得する（started_at降順）。"""
     cursor = await db.execute(
         "SELECT * FROM sessions WHERE task_id = ? ORDER BY started_at DESC",
         (task_id,),
@@ -57,7 +61,7 @@ async def get_by_task_id(db: aiosqlite.Connection, task_id: str) -> list[dict]:
 
 
 async def get_active_by_task(db: aiosqlite.Connection, task_id: str) -> dict | None:
-    """Get the most recent running/suspended/stopped session for a task."""
+    """タスクのアクティブなセッション（running/suspended/stopped）を取得する。"""
     cursor = await db.execute(
         """
         SELECT * FROM sessions
@@ -73,7 +77,7 @@ async def get_active_by_task(db: aiosqlite.Connection, task_id: str) -> dict | N
 
 
 async def count_by_task(db: aiosqlite.Connection, task_id: str) -> int:
-    """Count total sessions for a task."""
+    """タスクの全セッション数を返す。tmux_nameの通番決定に使用。"""
     cursor = await db.execute(
         "SELECT COUNT(*) FROM sessions WHERE task_id = ?",
         (task_id,),
@@ -85,7 +89,7 @@ async def count_by_task(db: aiosqlite.Connection, task_id: str) -> int:
 async def update_claude_session_id(
     db: aiosqlite.Connection, id: str, claude_session_id: str
 ) -> dict | None:
-    """Update the claude_session_id for a session."""
+    """セッションのclaude_session_idを更新する。resume機能用。"""
     await db.execute(
         "UPDATE sessions SET claude_session_id = ? WHERE id = ?",
         (claude_session_id, id),
@@ -95,7 +99,7 @@ async def update_claude_session_id(
 
 
 async def reactivate(db: aiosqlite.Connection, id: str) -> dict | None:
-    """Reactivate a finished session: set status to running, clear ended_at."""
+    """終了済みセッションを再有効化する（statusをrunningに、ended_atをクリア）。"""
     await db.execute(
         "UPDATE sessions SET status = 'running', ended_at = NULL,"
         " status_changed_at = datetime('now') WHERE id = ?",
@@ -108,7 +112,7 @@ async def reactivate(db: aiosqlite.Connection, id: str) -> dict | None:
 async def get_active_task_creation_session(
     db: aiosqlite.Connection,
 ) -> dict | None:
-    """Get the most recent running task creation session (task_id IS NULL)."""
+    """アクティブなタスク作成セッション（task_id IS NULL）を取得する。"""
     cursor = await db.execute(
         """
         SELECT * FROM sessions
@@ -123,7 +127,7 @@ async def get_active_task_creation_session(
 
 
 async def max_task_creation_number(db: aiosqlite.Connection) -> int:
-    """Get the max number used in task-create-N tmux names."""
+    """task-create-N形式のtmux名で使われている最大番号を取得する。"""
     cursor = await db.execute(
         "SELECT MAX(CAST(SUBSTR(tmux_name, 13) AS INTEGER)) "
         "FROM sessions WHERE tmux_name LIKE 'task-create-%'"
@@ -135,7 +139,7 @@ async def max_task_creation_number(db: aiosqlite.Connection) -> int:
 async def update_task_id(
     db: aiosqlite.Connection, id: str, task_id: str
 ) -> dict | None:
-    """Update the task_id for a session (NULL -> created task ID)."""
+    """セッションのtask_idを更新する（NULL → 作成されたタスクID）。"""
     await db.execute(
         "UPDATE sessions SET task_id = ? WHERE id = ?",
         (task_id, id),
@@ -150,10 +154,7 @@ async def update_status(
     status: str,
     ended_at: str | None = None,
 ) -> dict | None:
-    """Update session status and optionally ended_at.
-
-    Returns updated session or None.
-    """
+    """セッションのstatusを更新する。ended_atも任意で設定可能。"""
     if ended_at is not None:
         await db.execute(
             "UPDATE sessions SET status = ?, ended_at = ?,"

@@ -1,12 +1,20 @@
-"""Domain exceptions for tsugite."""
+"""tsugiteのドメイン例外定義。
+
+各例外はstatus_codeとerror_codeを持ち、
+exception_handlers.pyでHTTPレスポンスに変換される。
+"""
 
 
 class TaskManagerError(Exception):
+    """全ドメイン例外の基底クラス。"""
+
     status_code: int = 500
     error_code: str = "INTERNAL_ERROR"
 
 
 class TaskNotFound(TaskManagerError):
+    """指定IDのタスクがDBに存在しない。"""
+
     status_code = 404
     error_code = "TASK_NOT_FOUND"
 
@@ -15,6 +23,8 @@ class TaskNotFound(TaskManagerError):
 
 
 class MdFileNotFound(TaskManagerError):
+    """タスクのMDファイルがファイルシステムに存在しない。"""
+
     status_code = 404
     error_code = "MD_FILE_NOT_FOUND"
 
@@ -23,6 +33,8 @@ class MdFileNotFound(TaskManagerError):
 
 
 class TaskNotDispatchable(TaskManagerError):
+    """タスクのステータスがdispatch可能（todo/in_progress）でない。"""
+
     status_code = 409
     error_code = "TASK_NOT_DISPATCHABLE"
 
@@ -35,6 +47,8 @@ class TaskNotDispatchable(TaskManagerError):
 
 
 class SessionNotFound(TaskManagerError):
+    """指定IDのセッションがDBに存在しない。"""
+
     status_code = 404
     error_code = "SESSION_NOT_FOUND"
 
@@ -43,6 +57,8 @@ class SessionNotFound(TaskManagerError):
 
 
 class TmuxCommandFailed(TaskManagerError):
+    """tmux未インストールまたはコマンド実行失敗。status_codeは502（外部サービス障害扱い）。"""
+
     status_code = 502
     error_code = "TMUX_COMMAND_FAILED"
 
@@ -51,6 +67,8 @@ class TmuxCommandFailed(TaskManagerError):
 
 
 class SessionNotResumable(TaskManagerError):
+    """claude_session_idが未記録のためresumeできない。"""
+
     status_code = 409
     error_code = "SESSION_NOT_RESUMABLE"
 
@@ -62,6 +80,8 @@ class SessionNotResumable(TaskManagerError):
 
 
 class InvalidProjectId(TaskManagerError):
+    """指定されたproject_idが_projects.mdに存在しない。"""
+
     status_code = 400
     error_code = "INVALID_PROJECT_ID"
 
@@ -70,6 +90,8 @@ class InvalidProjectId(TaskManagerError):
 
 
 class ActiveSessionExists(TaskManagerError):
+    """タスクにrunning/suspended/stoppedのセッションが既に存在する。"""
+
     status_code = 409
     error_code = "ACTIVE_SESSION_EXISTS"
 

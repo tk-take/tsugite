@@ -1,3 +1,9 @@
+"""SQLite接続管理とマイグレーション実行。
+
+起動時に未適用のSQLマイグレーションをファイル名順に自動実行し、
+FastAPI Depends用の非同期コンテキストマネージャを提供する。
+"""
+
 import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -13,10 +19,9 @@ DB_PATH = Path(
 
 
 async def init_db(db_path: Path | None = None) -> None:
-    """Create DB directory and run migrations in filename order.
+    """DBディレクトリを作成し、マイグレーションをファイル名順に実行する。
 
-    Uses a schema_migrations table to track which migrations have been applied,
-    so each migration runs at most once.
+    schema_migrationsテーブルで適用済みを管理し、各マイグレーションは最大1回のみ実行。
     """
     path = (db_path or DB_PATH).expanduser()
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -53,7 +58,7 @@ async def init_db(db_path: Path | None = None) -> None:
 async def get_db(
     db_path: Path | None = None,
 ) -> AsyncIterator[aiosqlite.Connection]:
-    """Yield an aiosqlite connection. Use as FastAPI Depends."""
+    """aiosqlite接続を返す非同期コンテキストマネージャ。FastAPI Depends用。"""
     path = (db_path or DB_PATH).expanduser()
     async with aiosqlite.connect(path) as db:
         db.row_factory = aiosqlite.Row

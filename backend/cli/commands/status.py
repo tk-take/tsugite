@@ -1,4 +1,7 @@
-"""task status command."""
+"""タスクステータスサマリコマンド。
+
+全タスクのステータス別件数を集計して表示する。
+"""
 
 from collections import Counter
 
@@ -8,6 +11,7 @@ from cli import api_client
 
 
 def status() -> None:
+    """タスクのステータス別件数サマリを表示する。"""
     tasks = api_client.get_tasks()
     if not tasks:
         typer.echo("No tasks found.")

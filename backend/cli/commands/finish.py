@@ -1,4 +1,8 @@
-"""task finish command."""
+"""セッション手動終了コマンド。
+
+実行中のセッションを手動で終了（finish）する。
+セッションIDが省略された場合はfzfでインタラクティブに選択する。
+"""
 
 import shutil
 import subprocess
@@ -9,7 +13,7 @@ from cli import api_client
 
 
 def _select_session(sessions: list[dict]) -> str:
-    """Use fzf to interactively select a session. Falls back to numbered prompt."""
+    """fzfでセッションをインタラクティブ選択する。fzf未インストール時は番号選択にフォールバック。"""
     lines = [f"{s['id']}  {s['tmux_name']}" for s in sessions]
     input_text = "\n".join(lines)
 
@@ -26,7 +30,7 @@ def _select_session(sessions: list[dict]) -> str:
         selected = result.stdout.strip()
         return selected.split()[0]
 
-    # Fallback: numbered prompt
+    # フォールバック: 番号入力で選択
     typer.echo("Select a session:")
     for i, line in enumerate(lines, 1):
         typer.echo(f"  {i}) {line}")
@@ -46,8 +50,9 @@ def finish(
         None, help="セッションID（省略時はrunningセッションから選択）"
     ),
 ) -> None:
-    """セッションを手動終了する"""
+    """セッションを手動終了する。"""
     if session_id is None:
+        # 実行中セッションのみ対象
         sessions = api_client.get_sessions(status="running")
         if not sessions:
             typer.echo("No running sessions")

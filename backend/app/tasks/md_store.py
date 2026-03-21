@@ -1,4 +1,8 @@
-"""Markdown file store for task instructions."""
+"""タスク指示書MDファイルの読み書き。
+
+python-frontmatterを使い、YAML frontmatter付きのMarkdownファイルを管理する。
+ファイル不在時はNoneを返し、例外は投げない方針。
+"""
 
 from datetime import date
 from pathlib import Path
@@ -16,7 +20,7 @@ def create(
     body: str = "",
     project: str | None = None,
 ) -> Path:
-    """Create an MD file with frontmatter and return its path."""
+    """frontmatter付きMDファイルを作成し、ファイルパスを返す。"""
     tasks_dir.mkdir(parents=True, exist_ok=True)
     md_path = tasks_dir / f"{id}.md"
 
@@ -34,7 +38,7 @@ def create(
 
 
 def read_frontmatter(md_path: str | Path) -> dict | None:
-    """Read only frontmatter from an MD file. Returns None if file missing."""
+    """MDファイルのfrontmatterのみ読み取る。ファイル不在時はNone。"""
     path = Path(md_path).expanduser()
     if not path.exists():
         return None
@@ -43,7 +47,7 @@ def read_frontmatter(md_path: str | Path) -> dict | None:
 
 
 def read_full(md_path: str | Path) -> dict | None:
-    """Read frontmatter + body from an MD file. Returns None if file missing."""
+    """frontmatter + body を読み取る。ファイル不在時はNone。"""
     path = Path(md_path).expanduser()
     if not path.exists():
         return None
@@ -52,12 +56,12 @@ def read_full(md_path: str | Path) -> dict | None:
 
 
 def exists(md_path: str | Path) -> bool:
-    """Check if an MD file exists."""
+    """MDファイルの存在確認。一覧取得時のN+1チェックに使用（軽量）。"""
     return Path(md_path).expanduser().exists()
 
 
 def delete(md_path: str | Path) -> bool:
-    """Delete an MD file. Returns True if deleted, False if not found."""
+    """MDファイルを削除する。補償用（DB登録失敗時にMDを削除）。"""
     path = Path(md_path).expanduser()
     if path.exists():
         path.unlink()

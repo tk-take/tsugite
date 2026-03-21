@@ -1,3 +1,8 @@
+/**
+ * タスクビュー全体。左右リサイズ可能な分割レイアウト。
+ * 左パネル: TaskInfoPanel または MdViewer（MDリンクをクリック時に切り替え）
+ * 右パネル: TerminalPane（xterm.jsによるターミナル表示）
+ */
 import { useRef, useState } from "react";
 import { useResizable } from "../../hooks/useResizable.ts";
 import { useTaskSessions } from "../../hooks/useTaskSessions.ts";
@@ -8,6 +13,7 @@ import { TerminalPane } from "./TerminalPane.tsx";
 
 const ACTIVE_STATUSES = new Set(["running", "suspended", "stopped"]);
 
+/** アクティブなセッション（running/suspended/stopped）を優先して選択し、なければ最新のセッションを返す */
 function selectSession(
   sessions: SessionResponse[] | undefined,
 ): SessionResponse | undefined {

@@ -1,3 +1,8 @@
+/**
+ * タスク新規作成ビュー。
+ * 「AI対話」と「手動入力」の2つのモードをタブで切り替える。
+ * マウント時に既存のタスク作成セッションがあれば自動的にAI対話モードに切り替える。
+ */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../lib/api.ts";
 import type { SessionResponse } from "../../lib/types.ts";
@@ -90,6 +95,7 @@ export function CreateView({ onTaskCreated, onCancel }: CreateViewProps) {
   );
 }
 
+/** タブ切り替えボタンの共通コンポーネント */
 function TabButton({
   label,
   active,

@@ -3,10 +3,13 @@ import { WebLinksAddon } from "@xterm/addon-web-links";
 import { Terminal } from "@xterm/xterm";
 import { useEffect, useRef, useState } from "react";
 
+/** ターミナル接続の状態 */
 type TerminalStatus = "connecting" | "connected" | "disconnected" | "error";
 
 interface UseTerminalOptions {
+  /** 接続先のセッションID。nullの場合は接続しない */
   sessionId: string | null;
+  /** xterm.jsをマウントするDOM要素のref */
   containerRef: React.RefObject<HTMLDivElement | null>;
 }
 
@@ -14,6 +17,11 @@ interface UseTerminalReturn {
   status: TerminalStatus;
 }
 
+/**
+ * xterm.js + WebSocket によるターミナル接続を管理するフック。
+ * sessionId変更時にTerminalインスタンスを再作成し、WS /ws/terminal/{sessionId}に接続する。
+ * ResizeObserverでコンテナサイズ変更を監視し、リサイズイベントをサーバーに送信する。
+ */
 export function useTerminal({
   sessionId,
   containerRef,
@@ -59,7 +67,7 @@ export function useTerminal({
     terminalRef.current = terminal;
     fitAddonRef.current = fitAddon;
 
-    // WebSocket connection
+    // WebSocket接続管理。disposedフラグでクリーンアップ後の非同期コールバックを無視する
     let disposed = false;
 
     function connect() {
@@ -92,7 +100,7 @@ export function useTerminal({
       ws.onclose = (event) => {
         if (disposed) return;
 
-        // Handle custom close codes
+        // バックエンド固有のクローズコード（4404: セッション未発見, 4410: tmux消失）
         if (event.code === 4404) {
           terminal.write("\r\n\x1b[31m[セッションが見つかりません]\x1b[0m\r\n");
           setStatus("error");
@@ -128,7 +136,7 @@ export function useTerminal({
 
     connect();
 
-    // Input relay
+    // キー入力をJSON形式でWebSocketに中継
     const onDataDisposable = terminal.onData((data) => {
       const ws = wsRef.current;
       if (ws?.readyState === WebSocket.OPEN) {
@@ -136,7 +144,7 @@ export function useTerminal({
       }
     });
 
-    // Resize handling with debounce
+    // コンテナリサイズ時にfitAddon.fit()でcols/rowsを再計算し、サーバーに通知（100msデバウンス）
     function sendResize() {
       const ws = wsRef.current;
       if (ws?.readyState === WebSocket.OPEN && fitAddonRef.current) {

@@ -8,6 +8,10 @@ interface TaskCardProps {
   onClick: (taskId: string) => void;
 }
 
+/**
+ * Kanbanボード上のタスクカード。
+ * 優先度・タイトル・ステータス・プロジェクトを表示し、suspendedの場合は応答待ちメッセージを表示する。
+ */
 export function TaskCard({ task, latestSession, onClick }: TaskCardProps) {
   const isSuspended = latestSession?.status === "suspended";
 

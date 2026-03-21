@@ -1,4 +1,8 @@
-"""Task business logic."""
+"""タスクのビジネスロジック。
+
+RepositoryとMD storeを組み合わせて、タスクの作成・取得・一覧・更新を行う。
+DB登録失敗時のMDファイル補償削除など、整合性維持のロジックを含む。
+"""
 
 import logging
 from pathlib import Path
@@ -21,7 +25,7 @@ logger = logging.getLogger(__name__)
 
 
 def _compute_md_relative_path(md_path: str) -> str | None:
-    """Compute taskbase-relative path from an absolute md_path."""
+    """絶対パスからtaskbase相対パスを算出する。taskbase外のパスはNone。"""
     try:
         md_abs = Path(md_path).expanduser().resolve()
         return str(md_abs.relative_to(config.TASKBASE_DIR.resolve()))
@@ -30,8 +34,10 @@ def _compute_md_relative_path(md_path: str) -> str | None:
 
 
 class TaskService:
+    """タスクCRUDのビジネスロジック。Repository + md_store を調整する。"""
+
     def _validate_project_id(self, project_id: str | None) -> None:
-        """Validate project_id against _projects.md if specified."""
+        """project_idが_projects.mdに存在するか検証する。"""
         if project_id is not None and not project_service.validate_project_id(
             project_id
         ):
@@ -40,6 +46,7 @@ class TaskService:
     async def create_task(
         self, db: aiosqlite.Connection, create: TaskCreate
     ) -> TaskDetail:
+        """タスクを新規作成する。MDファイル作成 → DB登録の順で実行。"""
         self._validate_project_id(create.project_id)
 
         max_num = await repository.get_max_task_number(db)
@@ -67,6 +74,7 @@ class TaskService:
                 project_id=create.project_id,
             )
         except Exception:
+            # DB登録失敗時の補償: 作成済みMDファイルを削除（best-effort）
             if not md_store.delete(md_path):
                 logger.warning("Failed to clean up MD file: %s", md_path)
             raise
@@ -75,6 +83,7 @@ class TaskService:
         return TaskDetail(body=create.body, md_relative_path=md_rel, **row)
 
     async def get_task(self, db: aiosqlite.Connection, task_id: str) -> TaskDetail:
+        """タスク詳細を取得する。MDファイルが消失していてもmd_missing=Trueで返す。"""
         row = await repository.get_by_id(db, task_id)
         if row is None:
             raise TaskNotFound(task_id)
@@ -89,6 +98,7 @@ class TaskService:
     async def list_tasks(
         self, db: aiosqlite.Connection, status: TaskStatus | None = None
     ) -> list[TaskSummary]:
+        """タスク一覧を取得する。MD存在チェックはN+1だがファイル確認のみなので許容。"""
         rows = await repository.get_all(db, status=status.value if status else None)
         results = []
         for row in rows:
@@ -102,11 +112,12 @@ class TaskService:
     async def update_task(
         self, db: aiosqlite.Connection, task_id: str, update: TaskUpdate
     ) -> TaskSummary:
+        """タスクを部分更新する。未指定フィールドは変更しない。"""
         fields = update.model_dump(exclude_unset=True)
 
         if "project_id" in fields:
             self._validate_project_id(fields["project_id"])
-        # Convert enums to values
+        # enum値を文字列に変換してrepositoryに渡す
         fields = {k: v.value if hasattr(v, "value") else v for k, v in fields.items()}
 
         row = await repository.update(db, task_id, **fields)
