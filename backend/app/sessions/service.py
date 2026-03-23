@@ -85,10 +85,15 @@ async def dispatch(db: aiosqlite.Connection, task_id: str) -> SessionResponse:
     )
 
     # 10. Start tmux session with --session-id flag
+    api_port = os.environ.get("TSUGITE_API_PORT", "8000")
     try:
         await tmux_gateway.new_session(
             tmux_name,
-            env={"TASK_ID": task_id, "SESSION_ID": session_id},
+            env={
+                "TASK_ID": task_id,
+                "SESSION_ID": session_id,
+                "TSUGITE_API_PORT": api_port,
+            },
             working_dir=TASKBASE_DIR,
             claude_session_id=claude_session_id,
         )
@@ -100,10 +105,18 @@ async def dispatch(db: aiosqlite.Connection, task_id: str) -> SessionResponse:
     # 12. Wait for Claude Code to become ready (polls capture-pane for prompt)
     await tmux_gateway.wait_for_ready(tmux_name)
 
-    # 13. Send task-executor skill instruction + MD content as initial prompt
+    # 13. Read task-executor skill and inject directly into prompt
+    skill_path = TASKBASE_DIR / ".claude" / "skills" / "task-executor.md"
+    try:
+        skill_content = skill_path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        skill_content = ""
+        logger.warning("task-executor skill not found at %s", skill_path)
+
     prompt = (
-        "まず .claude/skills/task-executor.md を Read ツールで読み込み、"  # taskbase が cwd
-        "その指示に従ってタスクを実行してください。\n\n"
+        f"{skill_content}\n\n"
+        f"タスクID: {task_id}\n"
+        f"タスクファイル: tasks/{task_id}.md\n\n"
         f"## タスク内容\n\n{task.body}"
     )
     await tmux_gateway.send_text_via_buffer(tmux_name, prompt)
