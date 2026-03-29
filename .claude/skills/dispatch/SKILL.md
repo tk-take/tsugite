@@ -70,11 +70,11 @@ TeamDelete()
 - レビューで繰り返し同じ指摘が出た → coder スキルの行動規則にルールを追加
 - メンバー間連携がうまくいかなかった → スキルに SendMessage の使い方ガイドを追加
 
-**対象:** `.claude/commands/backend-coder.md`, `frontend-coder.md`, `spec-writer.md`, `reviewer.md`
+**対象:** `.claude/skills/backend-coder/SKILL.md`, `frontend-coder/SKILL.md`, `spec-writer/SKILL.md`, `reviewer/SKILL.md`
 
 #### 6b. dispatch 自身の改善
 
-チーム管理・オーケストレーション自体に問題があった場合、この dispatch.md 自体を改善する。
+チーム管理・オーケストレーション自体に問題があった場合、この dispatch/SKILL.md 自体を改善する。
 
 **振り返り観点:**
 - タスクの分解粒度が不適切だった → タスク分析の基準を追加・修正
@@ -83,7 +83,7 @@ TeamDelete()
 - TaskCreate / TaskUpdate の使い方に改善余地があった → タスク作成の手順を修正
 - メンバーへの情報の渡し方が不足していた → 「起動時に必ず渡す情報」を更新
 
-**対象:** `.claude/commands/dispatch.md`（このファイル自体）, `docs/development-process.md` §6
+**対象:** `.claude/skills/dispatch/SKILL.md`（このファイル自体）, `docs/development-process.md` §6
 
 #### やり方
 
