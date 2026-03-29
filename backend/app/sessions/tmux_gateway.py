@@ -61,7 +61,7 @@ async def new_session(
     if env:
         for key, value in env.items():
             args.extend(["-e", f"{key}={value}"])
-    claude_cmd = "claude --model sonnet"
+    claude_cmd = "claude --model sonnet --permission-mode auto"
     if claude_session_id:
         claude_cmd += f" --session-id {shlex.quote(claude_session_id)}"
     args.append(f"{claude_cmd}; tmux kill-session -t {shlex.quote(name)}")
@@ -82,7 +82,7 @@ async def new_session_with_resume(
         for key, value in env.items():
             args.extend(["-e", f"{key}={value}"])
     args.append(
-        f"claude --resume {shlex.quote(claude_session_id)} --model sonnet; "
+        f"claude --resume {shlex.quote(claude_session_id)} --model sonnet --permission-mode auto; "
         f"tmux kill-session -t {shlex.quote(name)}"
     )
     await _run_tmux(*args)

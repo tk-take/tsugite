@@ -84,7 +84,7 @@ class TestNewSession:
             "-d",
             "-s",
             "task-001-1",
-            "claude --model sonnet; tmux kill-session -t task-001-1",
+            "claude --model sonnet --permission-mode auto; tmux kill-session -t task-001-1",
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )
@@ -108,7 +108,7 @@ class TestNewSession:
             "TASK_ID=task-001",
             "-e",
             "SESSION_ID=abc-123",
-            "claude --model sonnet; tmux kill-session -t task-001-1",
+            "claude --model sonnet --permission-mode auto; tmux kill-session -t task-001-1",
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )
@@ -130,7 +130,7 @@ class TestNewSession:
             "task-001-1",
             "-c",
             "/tmp/taskbase",
-            "claude --model sonnet; tmux kill-session -t task-001-1",
+            "claude --model sonnet --permission-mode auto; tmux kill-session -t task-001-1",
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )
@@ -155,7 +155,7 @@ class TestNewSession:
             "/tmp/taskbase",
             "-e",
             "TASK_ID=task-001",
-            "claude --model sonnet; tmux kill-session -t task-001-1",
+            "claude --model sonnet --permission-mode auto; tmux kill-session -t task-001-1",
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )
@@ -186,7 +186,7 @@ class TestNewSessionWithResume:
             "-d",
             "-s",
             "task-001-2",
-            "claude --resume claude-uuid-123 --model sonnet; "
+            "claude --resume claude-uuid-123 --model sonnet --permission-mode auto; "
             "tmux kill-session -t task-001-2",
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
@@ -217,7 +217,7 @@ class TestNewSessionWithResume:
             "TASK_ID=task-001",
             "-e",
             "SESSION_ID=sess-002",
-            "claude --resume claude-uuid-123 --model sonnet; "
+            "claude --resume claude-uuid-123 --model sonnet --permission-mode auto; "
             "tmux kill-session -t task-001-2",
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
