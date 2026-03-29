@@ -29,6 +29,7 @@ export interface TaskSummary {
   tags: string[];
   created_at: string;
   updated_at: string;
+  completed_at: string | null;
   /** MDファイルの絶対パス（例: ~/tasks/task-001.md） */
   md_path: string;
   /** MDファイルが存在しない場合にtrue */

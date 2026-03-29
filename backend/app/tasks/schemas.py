@@ -67,6 +67,7 @@ class TaskSummary(BaseModel):
     tags: list[str]
     created_at: str
     updated_at: str
+    completed_at: str | None = None
     md_path: str
     md_relative_path: str | None = None
     md_missing: bool = False

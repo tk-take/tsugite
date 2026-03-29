@@ -69,6 +69,12 @@ async def update(db: aiosqlite.Connection, id: str, **fields: str) -> dict | Non
 
     set_clauses = [f"{key} = ?" for key in fields]
     set_clauses.append("updated_at = datetime('now')")
+    # status が done になる場合は completed_at をセット、done 以外は NULL にクリア
+    if "status" in fields:
+        if fields["status"] == "done":
+            set_clauses.append("completed_at = datetime('now')")
+        else:
+            set_clauses.append("completed_at = NULL")
     values = list(fields.values())
     values.append(id)
 
