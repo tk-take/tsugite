@@ -50,6 +50,16 @@ async def get_task(
     return await service.get_task(db, task_id)
 
 
+@router.post("/{task_id}/archive", response_model=TaskSummary)
+async def archive_task(
+    task_id: str,
+    db: aiosqlite.Connection = Depends(get_db),
+    service: TaskService = Depends(get_task_service),
+) -> TaskSummary:
+    """タスクをアーカイブする。MDファイルをarchive/ディレクトリに移動し、statusをarchiveに更新する。"""
+    return await service.archive_task(db, task_id)
+
+
 @router.patch("/{task_id}", response_model=TaskSummary)
 async def update_task(
     task_id: str,

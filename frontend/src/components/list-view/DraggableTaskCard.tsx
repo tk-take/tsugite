@@ -10,12 +10,14 @@ interface DraggableTaskCardProps {
   task: TaskSummary;
   latestSession?: SessionResponse;
   onClick: (taskId: string) => void;
+  onArchive?: (taskId: string) => void;
 }
 
 export function DraggableTaskCard({
   task,
   latestSession,
   onClick,
+  onArchive,
 }: DraggableTaskCardProps) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: task.id,
@@ -29,7 +31,12 @@ export function DraggableTaskCard({
       {...attributes}
       className={`w-full ${isDragging ? "opacity-50" : ""}`}
     >
-      <TaskCard task={task} latestSession={latestSession} onClick={onClick} />
+      <TaskCard
+        task={task}
+        latestSession={latestSession}
+        onClick={onClick}
+        onArchive={onArchive ? () => onArchive(task.id) : undefined}
+      />
     </div>
   );
 }

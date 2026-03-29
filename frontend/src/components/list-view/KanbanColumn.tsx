@@ -24,6 +24,7 @@ interface KanbanColumnProps {
   tasks: TaskSummary[];
   latestSessionMap: Map<string, SessionResponse>;
   onTaskSelect: (taskId: string) => void;
+  onArchive?: (taskId: string) => void;
 }
 
 export function KanbanColumn({
@@ -32,6 +33,7 @@ export function KanbanColumn({
   tasks,
   latestSessionMap,
   onTaskSelect,
+  onArchive,
 }: KanbanColumnProps) {
   const { setNodeRef, isOver } = useDroppable({ id: status });
 
@@ -75,6 +77,7 @@ export function KanbanColumn({
             task={task}
             latestSession={latestSessionMap.get(task.id)}
             onClick={onTaskSelect}
+            onArchive={onArchive}
           />
         ))}
       </div>

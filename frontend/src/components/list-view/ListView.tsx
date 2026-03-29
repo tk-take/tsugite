@@ -96,6 +96,20 @@ export function ListView({ onTaskSelect }: ListViewProps) {
     }
   }
 
+  async function handleArchive(taskId: string) {
+    mutate(
+      "/tasks",
+      (current: TaskSummary[] | undefined) =>
+        current?.filter((t) => t.id !== taskId),
+      { revalidate: false },
+    );
+    try {
+      await api.post(`/tasks/${taskId}/archive`);
+    } finally {
+      mutate("/tasks");
+    }
+  }
+
   /** ドラッグ完了時にステータスを楽観的更新し、バックエンドにPATCHリクエストを送信 */
   async function handleDragEnd(event: DragEndEvent) {
     setActiveTask(null);
@@ -141,6 +155,7 @@ export function ListView({ onTaskSelect }: ListViewProps) {
             tasks={tasksByStatus.get(col.status) ?? []}
             latestSessionMap={latestSessionByTask}
             onTaskSelect={onTaskSelect}
+            onArchive={handleArchive}
           />
         ))}
       </div>

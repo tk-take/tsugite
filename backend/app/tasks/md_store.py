@@ -67,3 +67,12 @@ def delete(md_path: str | Path) -> bool:
         path.unlink()
         return True
     return False
+
+
+def move(md_path: str | Path, dest_dir: Path) -> Path:
+    """MDファイルを dest_dir に移動し、新しいパスを返す。"""
+    src = Path(md_path).expanduser()
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    dest = dest_dir / src.name
+    src.rename(dest)
+    return dest

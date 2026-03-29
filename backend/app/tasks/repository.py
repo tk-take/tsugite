@@ -42,12 +42,21 @@ async def get_by_id(db: aiosqlite.Connection, id: str) -> dict | None:
     return _row_to_dict(row)
 
 
-async def get_all(db: aiosqlite.Connection, *, status: str | None = None) -> list[dict]:
-    """Get all tasks, optionally filtered by status."""
+async def get_all(
+    db: aiosqlite.Connection,
+    *,
+    status: str | None = None,
+    exclude_archive: bool = True,
+) -> list[dict]:
+    """Get all tasks, optionally filtered by status. By default excludes archive."""
     if status:
         cursor = await db.execute(
             "SELECT * FROM tasks WHERE status = ? ORDER BY created_at DESC",
             (status,),
+        )
+    elif exclude_archive:
+        cursor = await db.execute(
+            "SELECT * FROM tasks WHERE status != 'archive' ORDER BY created_at DESC"
         )
     else:
         cursor = await db.execute("SELECT * FROM tasks ORDER BY created_at DESC")
@@ -55,7 +64,7 @@ async def get_all(db: aiosqlite.Connection, *, status: str | None = None) -> lis
     return [_row_to_dict(row) for row in rows]
 
 
-UPDATABLE_COLUMNS = {"status", "priority", "project_id"}
+UPDATABLE_COLUMNS = {"status", "priority", "project_id", "md_path"}
 
 
 async def update(db: aiosqlite.Connection, id: str, **fields: str) -> dict | None:
@@ -73,7 +82,7 @@ async def update(db: aiosqlite.Connection, id: str, **fields: str) -> dict | Non
     if "status" in fields:
         if fields["status"] == "done":
             set_clauses.append("completed_at = datetime('now')")
-        else:
+        elif fields["status"] != "archive":
             set_clauses.append("completed_at = NULL")
     values = list(fields.values())
     values.append(id)

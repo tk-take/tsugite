@@ -48,6 +48,7 @@ export function TaskInfoPanel({ taskId, onMdLinkClick }: TaskInfoPanelProps) {
   const [activeTab, setActiveTab] = useState<InfoTab>("content");
   const [dispatching, setDispatching] = useState(false);
   const [resuming, setResuming] = useState(false);
+  const [archiving, setArchiving] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   const showError = useCallback((msg: string) => {
@@ -106,6 +107,20 @@ export function TaskInfoPanel({ taskId, onMdLinkClick }: TaskInfoPanelProps) {
     }
   }
 
+  async function handleArchive() {
+    setArchiving(true);
+    try {
+      await api.post(`/tasks/${taskId}/archive`);
+      mutate(
+        (key: unknown) => typeof key === "string" && key.startsWith("/tasks"),
+      );
+    } catch {
+      showError("アーカイブに失敗しました");
+    } finally {
+      setArchiving(false);
+    }
+  }
+
   async function handleDispatch() {
     setDispatching(true);
     try {
@@ -141,29 +156,43 @@ export function TaskInfoPanel({ taskId, onMdLinkClick }: TaskInfoPanelProps) {
           )}
         </div>
         <div className="flex items-center gap-3">
-          <h2 className="text-xl font-bold text-text flex-1 min-w-0 truncate">{task.title}</h2>
-          {!hasActiveSession && (
-            <div className="flex gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={handleDispatch}
-                disabled={dispatching || resuming}
-                className="px-4 py-1.5 rounded bg-accent text-white text-sm font-medium hover:opacity-90 transition-opacity disabled:opacity-50"
-              >
-                {dispatching ? "起動中..." : "起動"}
-              </button>
-              {resumableSession && (
+          <h2 className="text-xl font-bold text-text flex-1 min-w-0 truncate">
+            {task.title}
+          </h2>
+          <div className="flex gap-2 shrink-0">
+            {!hasActiveSession && task.status !== "archive" && (
+              <>
                 <button
                   type="button"
-                  onClick={handleResume}
-                  disabled={resuming || dispatching}
-                  className="px-4 py-1.5 rounded border border-accent text-accent text-sm font-medium hover:bg-accent hover:text-white transition-colors disabled:opacity-50"
+                  onClick={handleDispatch}
+                  disabled={dispatching || resuming || archiving}
+                  className="px-4 py-1.5 rounded bg-accent text-white text-sm font-medium hover:opacity-90 transition-opacity disabled:opacity-50"
                 >
-                  {resuming ? "再開中..." : "再開"}
+                  {dispatching ? "起動中..." : "起動"}
                 </button>
-              )}
-            </div>
-          )}
+                {resumableSession && (
+                  <button
+                    type="button"
+                    onClick={handleResume}
+                    disabled={resuming || dispatching || archiving}
+                    className="px-4 py-1.5 rounded border border-accent text-accent text-sm font-medium hover:bg-accent hover:text-white transition-colors disabled:opacity-50"
+                  >
+                    {resuming ? "再開中..." : "再開"}
+                  </button>
+                )}
+              </>
+            )}
+            {task.status !== "archive" && (
+              <button
+                type="button"
+                onClick={handleArchive}
+                disabled={archiving || dispatching || resuming}
+                className="px-4 py-1.5 rounded border border-border text-text2 text-sm font-medium hover:bg-bg-warm transition-colors disabled:opacity-50"
+              >
+                {archiving ? "..." : "Archive"}
+              </button>
+            )}
+          </div>
         </div>
       </div>
 

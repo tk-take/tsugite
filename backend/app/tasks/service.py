@@ -115,6 +115,38 @@ class TaskService:
             )
         return results
 
+    async def archive_task(
+        self, db: aiosqlite.Connection, task_id: str
+    ) -> TaskSummary:
+        """タスクをアーカイブする。MDファイルをarchive/に移動しstatusをarchiveに更新する。"""
+        row = await repository.get_by_id(db, task_id)
+        if row is None:
+            raise TaskNotFound(task_id)
+
+        archive_dir = config.TASKS_DIR / "archive"
+        new_md_path = md_store.move(row["md_path"], archive_dir)
+
+        try:
+            updated = await repository.update(
+                db, task_id, status="archive", md_path=str(new_md_path)
+            )
+        except Exception:
+            # DB更新失敗時の補償: ファイルを元の場所に戻す（best-effort）
+            try:
+                new_md_path.rename(Path(row["md_path"]).expanduser())
+            except Exception:
+                logger.warning(
+                    "Failed to restore MD file after archive DB error: %s",
+                    new_md_path,
+                )
+            raise
+
+        if updated is None:
+            raise TaskNotFound(task_id)
+
+        md_rel = _compute_md_relative_path(str(new_md_path))
+        return TaskSummary(**updated, md_missing=False, md_relative_path=md_rel)
+
     async def update_task(
         self, db: aiosqlite.Connection, task_id: str, update: TaskUpdate
     ) -> TaskSummary:
