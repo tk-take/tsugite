@@ -3,7 +3,7 @@
  * 「AI対話」と「手動入力」の2つのモードをタブで切り替える。
  * マウント時に既存のタスク作成セッションがあれば自動的にAI対話モードに切り替える。
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api } from "../../lib/api.ts";
 import type { SessionResponse } from "../../lib/types.ts";
 import { DetailCreate } from "./DetailCreate.tsx";
@@ -20,7 +20,8 @@ interface CreateViewProps {
 export function CreateView({ onTaskCreated, onCancel }: CreateViewProps) {
   const [mode, setMode] = useState<CreateMode>("interactive");
   const [toast, setToast] = useState<string | null>(null);
-  const activeSessionRef = useRef<SessionResponse | null>(null);
+  const [activeSession, setActiveSession] = useState<SessionResponse | null>(null);
+  const [sessionChecked, setSessionChecked] = useState(false);
 
   // On mount: check for active task creation session → auto-switch to interactive
   useEffect(() => {
@@ -31,11 +32,15 @@ export function CreateView({ onTaskCreated, onCancel }: CreateViewProps) {
           "/sessions/active-task-creation",
         );
         if (!cancelled && res && res.tmux_alive) {
-          activeSessionRef.current = res;
+          setActiveSession(res);
           setMode("interactive");
         }
       } catch {
         // No active session
+      } finally {
+        if (!cancelled) {
+          setSessionChecked(true);
+        }
       }
     }
     checkExisting();
@@ -50,7 +55,7 @@ export function CreateView({ onTaskCreated, onCancel }: CreateViewProps) {
   }, []);
 
   const handleSessionChange = useCallback((session: SessionResponse | null) => {
-    activeSessionRef.current = session;
+    setActiveSession(session);
   }, []);
 
   return (
@@ -76,11 +81,15 @@ export function CreateView({ onTaskCreated, onCancel }: CreateViewProps) {
         </div>
       </div>
       <div className="flex-1 overflow-hidden mx-8 mb-8 border border-border rounded-lg">
-        {mode === "interactive" ? (
+        {!sessionChecked && mode === "interactive" ? (
+          <div className="flex items-center justify-center h-full text-text2 text-sm">
+            セッションを確認中...
+          </div>
+        ) : mode === "interactive" ? (
           <InteractiveCreate
             onCreated={onTaskCreated}
             onCancel={onCancel}
-            existingSession={activeSessionRef.current}
+            existingSession={activeSession}
             onSessionChange={handleSessionChange}
           />
         ) : mode === "detail" ? (
