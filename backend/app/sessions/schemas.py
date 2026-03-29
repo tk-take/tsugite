@@ -5,6 +5,14 @@ from enum import StrEnum
 from pydantic import BaseModel
 
 
+class SessionType(StrEnum):
+    """セッションの種別。"""
+
+    task = "task"
+    create_task = "create_task"
+    free = "free"
+
+
 class SessionStatus(StrEnum):
     """セッションの状態遷移: running → suspended/stopped → finished"""
 
@@ -39,5 +47,6 @@ class SessionResponse(BaseModel):
     ended_at: str | None = None
     status: SessionStatus
     status_changed_at: str | None = None
+    session_type: str = "task"
     tmux_alive: bool = False
     claude_session_id: str | None = None

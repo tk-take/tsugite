@@ -66,6 +66,7 @@ export interface SessionResponse {
   status_changed_at: string | null;
   tmux_alive: boolean;
   claude_session_id: string | null;
+  session_type: string;
 }
 
 /** タスク新規作成のリクエスト */

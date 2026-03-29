@@ -47,6 +47,7 @@ def _make_session_row(
     started_at: str = "2026-03-15T10:00:00",
     ended_at: str | None = None,
     claude_session_id: str | None = None,
+    session_type: str = "task",
 ) -> dict:
     return {
         "id": session_id,
@@ -56,6 +57,7 @@ def _make_session_row(
         "started_at": started_at,
         "ended_at": ended_at,
         "claude_session_id": claude_session_id,
+        "session_type": session_type,
     }
 
 
@@ -585,3 +587,126 @@ class TestResume:
         mock_repo.update_status.assert_called_once()
         call_args = mock_repo.update_status.call_args
         assert call_args[0][2] == "finished"
+
+    async def test_resume_free_session(
+        self, mock_db, mock_task_service, mock_tmux, mock_repo
+    ):
+        """Free session resume: skips task validation."""
+        source = _make_session_row(
+            session_id="sess-free",
+            task_id=None,
+            tmux_name="free-1",
+            status="finished",
+            claude_session_id="claude-free-123",
+        )
+        reactivated = _make_session_row(
+            session_id="sess-free",
+            task_id=None,
+            tmux_name="free-1",
+            status="running",
+            claude_session_id="claude-free-123",
+        )
+
+        mock_repo.get_by_id = AsyncMock(side_effect=[source, reactivated])
+        mock_tmux.is_available = AsyncMock(return_value=True)
+        mock_repo.reactivate = AsyncMock(return_value=reactivated)
+        mock_tmux.new_session_with_resume = AsyncMock()
+
+        result = await service.resume(mock_db, "sess-free")
+
+        assert result.tmux_alive is True
+        assert result.id == "sess-free"
+        # Task service should NOT be called
+        mock_task_service.get_task.assert_not_called()
+        mock_repo.reactivate.assert_called_once_with(mock_db, "sess-free")
+
+
+class TestCreateFreeSession:
+    """Tests for service.create_free_session."""
+
+    async def test_create_free_session_normal(self, mock_db, mock_tmux, mock_repo):
+        """Normal free session creation."""
+        mock_tmux.is_available = AsyncMock(return_value=True)
+        mock_repo.max_free_session_number = AsyncMock(return_value=2)
+        mock_repo.insert = AsyncMock(
+            return_value=_make_session_row(
+                session_id="sess-free",
+                task_id=None,
+                tmux_name="free-3",
+            )
+        )
+        mock_tmux.new_session = AsyncMock()
+        mock_repo.get_by_id = AsyncMock(
+            return_value=_make_session_row(
+                session_id="sess-free",
+                task_id=None,
+                tmux_name="free-3",
+            )
+        )
+
+        result = await service.create_free_session(mock_db)
+
+        assert result.tmux_alive is True
+        assert result.tmux_name == "free-3"
+        assert result.task_id is None
+
+        # Verify insert called with session_type='free'
+        insert_call = mock_repo.insert.call_args
+        assert insert_call[1]["session_type"] == "free"
+
+        # Verify no wait_for_ready or send_text_via_buffer
+        mock_tmux.wait_for_ready.assert_not_called()
+        mock_tmux.send_text_via_buffer.assert_not_called()
+
+    async def test_create_free_session_tmux_not_available(
+        self, mock_db, mock_tmux, mock_repo
+    ):
+        """Should raise TmuxCommandFailed when tmux is not available."""
+        mock_tmux.is_available = AsyncMock(return_value=False)
+
+        with pytest.raises(TmuxCommandFailed):
+            await service.create_free_session(mock_db)
+
+    async def test_create_free_session_tmux_failure_compensates(
+        self, mock_db, mock_tmux, mock_repo
+    ):
+        """When tmux new_session fails, session should be marked as finished."""
+        mock_tmux.is_available = AsyncMock(return_value=True)
+        mock_repo.max_free_session_number = AsyncMock(return_value=0)
+        mock_repo.insert = AsyncMock(
+            return_value=_make_session_row(
+                session_id="sess-free", task_id=None, tmux_name="free-1"
+            )
+        )
+        mock_tmux.new_session = AsyncMock(side_effect=TmuxCommandFailed("tmux failed"))
+        mock_repo.update_status = AsyncMock()
+
+        with pytest.raises(TmuxCommandFailed):
+            await service.create_free_session(mock_db)
+
+        mock_repo.update_status.assert_called_once()
+        call_args = mock_repo.update_status.call_args
+        assert call_args[0][2] == "finished"
+
+
+class TestListFreeSessions:
+    """Tests for service.list_free_sessions."""
+
+    async def test_list_free_sessions(self, mock_db, mock_tmux, mock_repo):
+        """Should return free sessions with tmux_alive checks."""
+        sessions = [
+            _make_session_row(
+                session_id="s1", task_id=None, tmux_name="free-1", status="running"
+            ),
+            _make_session_row(
+                session_id="s2", task_id=None, tmux_name="free-2", status="finished"
+            ),
+        ]
+        mock_repo.get_free_sessions = AsyncMock(return_value=sessions)
+        mock_tmux.has_session = AsyncMock(return_value=True)
+
+        result = await service.list_free_sessions(mock_db)
+
+        assert len(result) == 2
+        assert result[0].tmux_alive is True  # running + tmux alive
+        assert result[1].tmux_alive is False  # finished

@@ -47,6 +47,22 @@ async def resume_session(
     return await service.resume(db, session_id)
 
 
+@router.post("/sessions/free", status_code=201, response_model=SessionResponse)
+async def create_free_session(
+    db: aiosqlite.Connection = Depends(get_db),
+) -> SessionResponse:
+    """フリーセッション（タスクに紐づかないClaude Code）を起動する。"""
+    return await service.create_free_session(db)
+
+
+@router.get("/sessions/free", response_model=list[SessionResponse])
+async def list_free_sessions(
+    db: aiosqlite.Connection = Depends(get_db),
+) -> list[SessionResponse]:
+    """フリーセッション一覧を取得する。"""
+    return await service.list_free_sessions(db)
+
+
 @router.post("/sessions/create-task", status_code=201, response_model=SessionResponse)
 async def create_task_session(
     body: CreateTaskSessionRequest,

@@ -7,9 +7,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../lib/api.ts";
 import type { SessionResponse } from "../../lib/types.ts";
 import { DetailCreate } from "./DetailCreate.tsx";
+import { FreeSession } from "./FreeSession.tsx";
 import { InteractiveCreate } from "./InteractiveCreate.tsx";
 
-type CreateMode = "interactive" | "detail";
+type CreateMode = "interactive" | "detail" | "free";
 
 interface CreateViewProps {
   onTaskCreated: (taskId: string) => void;
@@ -67,6 +68,11 @@ export function CreateView({ onTaskCreated, onCancel }: CreateViewProps) {
             active={mode === "detail"}
             onClick={() => setMode("detail")}
           />
+          <TabButton
+            label="フリーセッション"
+            active={mode === "free"}
+            onClick={() => setMode("free")}
+          />
         </div>
       </div>
       <div className="flex-1 overflow-hidden mx-8 mb-8 border border-border rounded-lg">
@@ -77,12 +83,14 @@ export function CreateView({ onTaskCreated, onCancel }: CreateViewProps) {
             existingSession={activeSessionRef.current}
             onSessionChange={handleSessionChange}
           />
-        ) : (
+        ) : mode === "detail" ? (
           <DetailCreate
             onCreated={onTaskCreated}
             onCancel={onCancel}
             onError={handleError}
           />
+        ) : (
+          <FreeSession />
         )}
       </div>
 

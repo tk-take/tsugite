@@ -28,6 +28,7 @@ from app.sessions.schemas import (
     CreateTaskSessionRequest,
     SessionResponse,
     SessionStatus,
+    SessionType,
     UpdateMetaRequest,
 )
 from app.tasks.schemas import TaskStatus, TaskUpdate
@@ -144,19 +145,20 @@ async def resume(db: aiosqlite.Connection, session_id: str) -> SessionResponse:
     if claude_session_id is None:
         raise SessionNotResumable(session_id)
 
-    # 3. Get task and validate
+    # 3. Get task and validate (skip for free sessions)
     task_id = source_session["task_id"]
-    if task_id is None:
-        raise SessionNotResumable(session_id)
-    task = await _task_service.get_task(db, task_id)
+    task = None
+    if task_id is not None:
+        # タスク紐づきセッション: 従来のタスク検証
+        task = await _task_service.get_task(db, task_id)
 
-    if task.status not in (TaskStatus.todo, TaskStatus.in_progress):
-        raise TaskNotDispatchable(task_id, task.status.value)
+        if task.status not in (TaskStatus.todo, TaskStatus.in_progress):
+            raise TaskNotDispatchable(task_id, task.status.value)
 
-    # 4. Check no active session
-    active_session = await session_repository.get_active_by_task(db, task_id)
-    if active_session is not None:
-        raise ActiveSessionExists(task_id, active_session["tmux_name"])
+        # 4. Check no active session
+        active_session = await session_repository.get_active_by_task(db, task_id)
+        if active_session is not None:
+            raise ActiveSessionExists(task_id, active_session["tmux_name"])
 
     # 5. Check tmux availability
     if not await tmux_gateway.is_available():
@@ -167,11 +169,15 @@ async def resume(db: aiosqlite.Connection, session_id: str) -> SessionResponse:
     await session_repository.reactivate(db, session_id)
 
     # 7. Start tmux with claude --resume
+    api_port = os.environ.get("TSUGITE_API_PORT", "8000")
+    env: dict[str, str] = {"SESSION_ID": session_id, "TSUGITE_API_PORT": api_port}
+    if task_id is not None:
+        env["TASK_ID"] = task_id
     try:
         await tmux_gateway.new_session_with_resume(
             tmux_name,
             claude_session_id=claude_session_id,
-            env={"TASK_ID": task_id, "SESSION_ID": session_id},
+            env=env,
             working_dir=TASKBASE_DIR,
         )
     except Exception:
@@ -179,7 +185,7 @@ async def resume(db: aiosqlite.Connection, session_id: str) -> SessionResponse:
         raise
 
     # 8. Update task status if needed
-    if task.status == TaskStatus.todo:
+    if task is not None and task.status == TaskStatus.todo:
         await _task_service.update_task(
             db, task_id, TaskUpdate(status=TaskStatus.in_progress)
         )
@@ -324,6 +330,7 @@ async def create_task_session(
         tmux_name,
         "running",
         claude_session_id=claude_session_id,
+        session_type=SessionType.create_task,
     )
 
     # 5. Build environment variables
@@ -375,6 +382,63 @@ async def _deliver_task_creator_prompt(tmux_name: str, initial_prompt: str) -> N
         logger.warning(
             "Failed to deliver prompt to task creation session: %s", tmux_name
         )
+
+
+async def create_free_session(db: aiosqlite.Connection) -> SessionResponse:
+    """フリーセッションを起動する（タスクに紐づかない素のClaude Code）。"""
+    # 1. Check tmux availability
+    if not await tmux_gateway.is_available():
+        raise TmuxCommandFailed("tmux is not available")
+
+    # 2. Generate IDs
+    claude_session_id = str(uuid4())
+    session_id = str(uuid4())
+
+    # 3. Determine tmux_name
+    max_num = await session_repository.max_free_session_number(db)
+    tmux_name = f"free-{max_num + 1}"
+
+    # 4. Insert session
+    await session_repository.insert(
+        db,
+        session_id,
+        None,  # task_id = NULL
+        tmux_name,
+        "running",
+        claude_session_id=claude_session_id,
+        session_type=SessionType.free,
+    )
+
+    # 5. Build environment variables (no TASK_ID)
+    api_port = os.environ.get("TSUGITE_API_PORT", "8000")
+    env = {
+        "SESSION_ID": session_id,
+        "TSUGITE_API_PORT": api_port,
+    }
+
+    # 6. Start tmux session
+    try:
+        await tmux_gateway.new_session(
+            tmux_name,
+            env=env,
+            working_dir=TASKBASE_DIR,
+            claude_session_id=claude_session_id,
+        )
+    except Exception:
+        await session_repository.update_status(db, session_id, "finished")
+        raise
+
+    # 7. Return session response (no wait_for_ready needed)
+    session = await session_repository.get_by_id(db, session_id)
+    return SessionResponse(**session, tmux_alive=True)  # type: ignore[arg-type]
+
+
+async def list_free_sessions(
+    db: aiosqlite.Connection,
+) -> list[SessionResponse]:
+    """フリーセッション一覧を取得する。tmux生存確認付き。"""
+    sessions = await session_repository.get_free_sessions(db)
+    return [await _check_tmux_alive(db, s) for s in sessions]
 
 
 async def update_meta(

@@ -14,15 +14,17 @@ async def insert(
     tmux_name: str,
     status: str,
     claude_session_id: str | None = None,
+    session_type: str = "task",
 ) -> dict:
     """新規セッションを挿入し、挿入結果をdictで返す。"""
     await db.execute(
         """
         INSERT INTO sessions
-            (id, task_id, tmux_name, status, status_changed_at, claude_session_id)
-        VALUES (?, ?, ?, ?, datetime('now'), ?)
+            (id, task_id, tmux_name, status, status_changed_at,
+             claude_session_id, session_type)
+        VALUES (?, ?, ?, ?, datetime('now'), ?, ?)
         """,
-        (id, task_id, tmux_name, status, claude_session_id),
+        (id, task_id, tmux_name, status, claude_session_id, session_type),
     )
     await db.commit()
     return await get_by_id(db, id)  # type: ignore[return-value]
@@ -112,11 +114,11 @@ async def reactivate(db: aiosqlite.Connection, id: str) -> dict | None:
 async def get_active_task_creation_session(
     db: aiosqlite.Connection,
 ) -> dict | None:
-    """アクティブなタスク作成セッション（task_id IS NULL）を取得する。"""
+    """アクティブなタスク作成セッション（session_type='create_task'）を取得する。"""
     cursor = await db.execute(
         """
         SELECT * FROM sessions
-        WHERE task_id IS NULL AND status IN ('running', 'suspended', 'stopped')
+        WHERE session_type = 'create_task' AND status IN ('running', 'suspended', 'stopped')
         ORDER BY started_at DESC LIMIT 1
         """
     )
@@ -131,6 +133,41 @@ async def max_task_creation_number(db: aiosqlite.Connection) -> int:
     cursor = await db.execute(
         "SELECT MAX(CAST(SUBSTR(tmux_name, 13) AS INTEGER)) "
         "FROM sessions WHERE tmux_name LIKE 'task-create-%'"
+    )
+    row = await cursor.fetchone()
+    return row[0] or 0
+
+
+async def get_free_sessions(db: aiosqlite.Connection) -> list[dict]:
+    """フリーセッション一覧を取得する（started_at DESC）。"""
+    cursor = await db.execute(
+        "SELECT * FROM sessions WHERE session_type = 'free' ORDER BY started_at DESC"
+    )
+    rows = await cursor.fetchall()
+    return [dict(row) for row in rows]
+
+
+async def get_active_free_session(db: aiosqlite.Connection) -> dict | None:
+    """アクティブなフリーセッションを取得する。"""
+    cursor = await db.execute(
+        """
+        SELECT * FROM sessions
+        WHERE session_type = 'free'
+          AND status IN ('running', 'suspended', 'stopped')
+        ORDER BY started_at DESC LIMIT 1
+        """
+    )
+    row = await cursor.fetchone()
+    if row is None:
+        return None
+    return dict(row)
+
+
+async def max_free_session_number(db: aiosqlite.Connection) -> int:
+    """free-N形式のtmux名で使われている最大番号を取得する。"""
+    cursor = await db.execute(
+        "SELECT MAX(CAST(SUBSTR(tmux_name, 6) AS INTEGER)) "
+        "FROM sessions WHERE tmux_name LIKE 'free-%'"
     )
     row = await cursor.fetchone()
     return row[0] or 0
