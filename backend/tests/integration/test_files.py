@@ -82,3 +82,80 @@ async def test_get_file_no_path_param(files_client):
     resp = await files_client.get("/files/")
 
     assert resp.status_code == 422
+
+
+# --- GET /files/tree ---
+
+
+async def test_tree_root(files_client, taskbase_dir):
+    """GET /files/tree without path -> list taskbase root."""
+    (taskbase_dir / "aaa.md").write_text("a", encoding="utf-8")
+    (taskbase_dir / "subdir").mkdir()
+    (taskbase_dir / ".hidden").write_text("h", encoding="utf-8")
+
+    resp = await files_client.get("/files/tree")
+
+    assert resp.status_code == 200
+    data = resp.json()
+    names = [e["name"] for e in data]
+    assert "subdir" in names
+    assert "aaa.md" in names
+    assert ".hidden" not in names
+    # ディレクトリが先にソートされる
+    dir_idx = names.index("subdir")
+    file_idx = names.index("aaa.md")
+    assert dir_idx < file_idx
+
+
+async def test_tree_subdir(files_client, taskbase_dir):
+    """GET /files/tree?path=sub -> list subdirectory."""
+    sub = taskbase_dir / "sub"
+    sub.mkdir()
+    (sub / "file.txt").write_text("x", encoding="utf-8")
+
+    resp = await files_client.get("/files/tree", params={"path": "sub"})
+
+    assert resp.status_code == 200
+    data = resp.json()
+    assert len(data) == 1
+    assert data[0]["name"] == "file.txt"
+    assert data[0]["type"] == "file"
+    assert data[0]["path"] == "sub/file.txt"
+
+
+async def test_tree_traversal_rejected(files_client, taskbase_dir):
+    """GET /files/tree?path=../.. -> 403."""
+    resp = await files_client.get("/files/tree", params={"path": "../.."})
+
+    assert resp.status_code == 403
+
+
+async def test_tree_not_found(files_client, taskbase_dir):
+    """GET /files/tree?path=nonexistent -> 404."""
+    resp = await files_client.get("/files/tree", params={"path": "nonexistent"})
+
+    assert resp.status_code == 404
+
+
+async def test_tree_symlink_outside_excluded(files_client, taskbase_dir, tmp_path):
+    """Symlink pointing outside taskbase should be excluded from tree."""
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (taskbase_dir / "link").symlink_to(outside)
+    (taskbase_dir / "real.txt").write_text("ok", encoding="utf-8")
+
+    resp = await files_client.get("/files/tree")
+
+    assert resp.status_code == 200
+    names = [e["name"] for e in resp.json()]
+    assert "link" not in names
+    assert "real.txt" in names
+
+
+async def test_get_file_binary_returns_422(files_client, taskbase_dir):
+    """GET /files?path=binary.bin -> 422 for non-UTF-8 file."""
+    (taskbase_dir / "binary.bin").write_bytes(b"\x80\x81\x82\xff")
+
+    resp = await files_client.get("/files/", params={"path": "binary.bin"})
+
+    assert resp.status_code == 422

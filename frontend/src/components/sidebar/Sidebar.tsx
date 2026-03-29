@@ -12,9 +12,9 @@ import { SidebarHeader } from "./SidebarHeader.tsx";
 import { TaskItem, type TaskWithSession } from "./TaskItem.tsx";
 
 interface SidebarProps {
-  sidebarTab: "tasks" | "list";
+  sidebarTab: "tasks" | "list" | "files";
   selectedTaskId: string | null;
-  onTabChange: (tab: "tasks" | "list") => void;
+  onTabChange: (tab: "tasks" | "list" | "files") => void;
   onTaskSelect: (taskId: string) => void;
   onCreateClick: () => void;
 }

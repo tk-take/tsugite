@@ -113,3 +113,10 @@ export interface FileResponse {
   path: string;
   content: string;
 }
+
+/** ディレクトリツリーのエントリ */
+export interface FileTreeEntry {
+  name: string;
+  path: string;
+  type: "file" | "directory";
+}

@@ -4,13 +4,14 @@
  */
 import { useState } from "react";
 import { CreateView } from "./components/create-view/CreateView.tsx";
+import { FilesView } from "./components/files-view/FilesView.tsx";
 import { ListView } from "./components/list-view/ListView.tsx";
 import { Sidebar } from "./components/sidebar/Sidebar.tsx";
 import { TaskView } from "./components/task-view/TaskView.tsx";
 import { useTaskEvents } from "./hooks/useTaskEvents.ts";
 
 /** メインエリアのビュー種別 */
-type CurrentView = "task" | "list" | "create";
+type CurrentView = "task" | "list" | "create" | "files";
 
 /** WebSocketイベントの購読とビュー状態管理を担うアプリ本体 */
 function AppContent() {
@@ -18,17 +19,21 @@ function AppContent() {
 
   const [currentView, setCurrentView] = useState<CurrentView>("task");
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
-  const [sidebarTab, setSidebarTab] = useState<"tasks" | "list">("tasks");
+  const [sidebarTab, setSidebarTab] = useState<"tasks" | "list" | "files">(
+    "tasks",
+  );
 
   function handleTaskSelect(taskId: string) {
     setSelectedTaskId(taskId);
     setCurrentView("task");
   }
 
-  function handleTabChange(tab: "tasks" | "list") {
+  function handleTabChange(tab: "tasks" | "list" | "files") {
     setSidebarTab(tab);
     if (tab === "list") {
       setCurrentView("list");
+    } else if (tab === "files") {
+      setCurrentView("files");
     } else {
       setCurrentView("task");
     }
@@ -62,6 +67,7 @@ function AppContent() {
           </div>
         )}
         {currentView === "list" && <ListView onTaskSelect={handleTaskSelect} />}
+        {currentView === "files" && <FilesView />}
         {currentView === "create" && (
           <CreateView
             onTaskCreated={handleTaskCreated}

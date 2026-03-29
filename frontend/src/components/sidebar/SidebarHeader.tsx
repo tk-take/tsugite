@@ -4,8 +4,8 @@
  */
 
 interface SidebarHeaderProps {
-  sidebarTab: "tasks" | "list";
-  onTabChange: (tab: "tasks" | "list") => void;
+  sidebarTab: "tasks" | "list" | "files";
+  onTabChange: (tab: "tasks" | "list" | "files") => void;
   onCreateClick: () => void;
 }
 
@@ -57,6 +57,17 @@ export function SidebarHeader({
           }`}
         >
           一覧
+        </button>
+        <button
+          type="button"
+          onClick={() => onTabChange("files")}
+          className={`flex-1 text-sm py-1 rounded transition-colors ${
+            sidebarTab === "files"
+              ? "bg-bg-card text-text font-medium shadow-sm"
+              : "text-text2 hover:text-text"
+          }`}
+        >
+          ファイル
         </button>
       </div>
     </div>
