@@ -64,6 +64,34 @@ export function useTerminal({
     terminal.open(container);
     fitAddon.fit();
 
+    // macOS向けキーバインド（paste()は\nを\rに変換するため、WSに直接送信）
+    function sendRaw(data: string) {
+      const ws = wsRef.current;
+      if (ws?.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: "input", data }));
+      }
+    }
+
+    terminal.attachCustomKeyEventHandler((event: KeyboardEvent) => {
+      if (event.type !== "keydown") return true;
+      // Cmd+← : 行頭 (Ctrl+A)
+      if (event.metaKey && event.key === "ArrowLeft") {
+        sendRaw("\x01");
+        return false;
+      }
+      // Cmd+→ : 行末 (Ctrl+E)
+      if (event.metaKey && event.key === "ArrowRight") {
+        sendRaw("\x05");
+        return false;
+      }
+      // Shift+Enter : 改行（ブラケットペーストで\nを送信）
+      if (event.shiftKey && event.key === "Enter") {
+        sendRaw("\x1b[200~\n\x1b[201~");
+        return false;
+      }
+      return true;
+    });
+
     terminalRef.current = terminal;
     fitAddonRef.current = fitAddon;
 
