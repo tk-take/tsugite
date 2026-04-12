@@ -47,7 +47,7 @@
 作業完了を報告する前に、必ず以下を **すべて** 実行し、全パスすることを確認する:
 
 ```bash
-cd /Users/takeru/Documents/program/tsugite/backend
+cd backend
 uv run pytest tests/ -x -q          # 全テスト通過
 uv run ruff check .                  # lint エラーなし
 uv run ruff format --check .         # フォーマット済み

@@ -27,6 +27,9 @@ frontend/dist/
 # MCP
 .mcp.json
 
+# Claude Code local settings
+.claude/settings.local.json
+
 # SQLite
 *.sqlite
 *.db
